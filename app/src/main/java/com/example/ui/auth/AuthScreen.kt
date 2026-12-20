@@ -142,7 +142,17 @@ suspend fun onGoogleSignInClicked(context: Context): Result<Unit> {
     Result.failure(e)
   } catch (e: Exception) {
     Log.e("Auth", "Erreur de connexion Google : ${e.message}", e)
-    Result.failure(e)
+    val msg = e.message.orEmpty()
+    if (msg.contains("App Check", ignoreCase = true)) {
+      Result.failure(
+        IllegalStateException(
+          "Jeton Firebase App Check refusé. Ajoutez le jeton de débogage dans la console Firebase (App Check → Authentication) ou relancez l'application avec le jeton configuré.",
+          e,
+        ),
+      )
+    } else {
+      Result.failure(e)
+    }
   }
 }
 

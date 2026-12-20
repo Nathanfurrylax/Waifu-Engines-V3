@@ -12,9 +12,13 @@ import com.example.data.PublicCatalogDataSource
 import com.example.data.RatingRequestDto
 import com.example.data.RecommendationItemDto
 import com.example.data.SessionHistoryDto
+import com.example.data.SwipeCardItem
+import com.example.data.SwipeDirection
+import com.example.data.SwipeHistoryEntry
 import com.example.data.WaifuUserDataSource
 import com.example.data.WeightPreferencesDto
 import com.example.data.WeightsMapDoc
+import com.example.data.toSwipeCard
 import com.example.ui.theme.AppDensity
 import com.example.ui.theme.AppThemeMode
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -43,6 +47,14 @@ data class EngineUiState(
   val selectedCategoryFilter: String = "all",
   val selectedCatalogSource: PublicApiSource = PublicApiSource.ANILIST,
   val selectedSfwCategory: String = "waifu",
+  val swipeSource: PublicApiSource = PublicApiSource.ANILIST,
+  val swipeDeck: List<SwipeCardItem> = emptyList(),
+  val swipeHistory: List<SwipeHistoryEntry> = emptyList(),
+  val isLoadingSwipeDeck: Boolean = false,
+  val swipeError: String? = null,
+  val swipeLikedCount: Int = 0,
+  val swipePassedCount: Int = 0,
+  val swipeSuperLikedCount: Int = 0,
   val randomIllustrationUrl: String? = null,
   val isLoadingIllustration: Boolean = false,
   val catalogQuery: String = "",
@@ -209,7 +221,144 @@ class EngineViewModel(
     if (_uiState.value.selectedCatalogSource == PublicApiSource.WAIFU_PICS) {
       searchCatalog()
     }
+    if (_uiState.value.swipeSource == PublicApiSource.WAIFU_PICS) {
+      loadSwipeDeck(append = false)
+    }
     loadRandomSfwImage(category)
+  }
+
+  fun setSwipeSource(source: PublicApiSource) {
+    _uiState.update { it.copy(swipeSource = source, swipeDeck = emptyList(), swipeError = null) }
+    loadSwipeDeck(append = false)
+  }
+
+  fun loadSwipeDeck(append: Boolean = false) {
+    val state = _uiState.value
+    if (state.isLoadingSwipeDeck) return
+    viewModelScope.launch {
+      _uiState.update {
+        it.copy(
+          isLoadingSwipeDeck = true,
+          swipeError = null,
+          swipeDeck = if (append) it.swipeDeck else emptyList(),
+        )
+      }
+      runCatching {
+          when (state.swipeSource) {
+            PublicApiSource.ANILIST ->
+              publicCatalogClient.searchAniList(state.catalogQuery).map { it.toSwipeCard() }
+            PublicApiSource.JIKAN ->
+              publicCatalogClient.searchJikan(state.catalogQuery).map { it.toSwipeCard() }
+            PublicApiSource.WAIFU_PICS ->
+              publicCatalogClient
+                .fetchWaifuPicsGallery(state.selectedSfwCategory)
+                .map { it.toSwipeCard() }
+            PublicApiSource.BACKEND ->
+              EngineApiClientFactory.create(state.serverUrl, state.jwtToken)
+                .refreshRecommendations()
+                .map { it.toSwipeCard() }
+          }
+        }
+        .onSuccess { fetched ->
+          _uiState.update { current ->
+            val seenIds = buildSet {
+              addAll(current.swipeDeck.map { it.id })
+              addAll(current.swipeHistory.map { it.card.id })
+            }
+            val fresh = fetched.filter { it.id !in seenIds }.distinctBy { it.id }
+            val merged = if (append) current.swipeDeck + fresh else fresh
+            current.copy(
+              swipeDeck = merged,
+              isLoadingSwipeDeck = false,
+              swipeError = null,
+            )
+          }
+        }
+        .onFailure { err ->
+          _uiState.update {
+            it.copy(
+              isLoadingSwipeDeck = false,
+              swipeError =
+                "${state.swipeSource.label} indisponible : ${err.localizedMessage ?: "erreur réseau"}",
+            )
+          }
+        }
+    }
+  }
+
+  fun performSwipe(card: SwipeCardItem, direction: SwipeDirection) {
+    val shouldAutoAppend: Boolean
+    val addedToFav = direction == SwipeDirection.UP
+    _uiState.update { current ->
+      if (current.swipeDeck.none { it.id == card.id }) {
+        return@update current
+      }
+      val nextDeck = current.swipeDeck.filterNot { it.id == card.id }
+      val entry =
+        SwipeHistoryEntry(
+          card = card,
+          direction = direction,
+          addedToFavorites = addedToFav,
+        )
+      current.copy(
+        swipeDeck = nextDeck,
+        swipeHistory = (current.swipeHistory + entry).takeLast(30),
+        swipeLikedCount = current.swipeLikedCount + if (direction == SwipeDirection.RIGHT) 1 else 0,
+        swipePassedCount = current.swipePassedCount + if (direction == SwipeDirection.LEFT) 1 else 0,
+        swipeSuperLikedCount =
+          current.swipeSuperLikedCount + if (direction == SwipeDirection.UP) 1 else 0,
+      )
+    }
+    shouldAutoAppend =
+      _uiState.value.swipeSource == PublicApiSource.WAIFU_PICS &&
+        _uiState.value.swipeDeck.size <= 3 &&
+        !_uiState.value.isLoadingSwipeDeck
+
+    when (direction) {
+      SwipeDirection.LEFT -> sendFeedback(card.id, "dislike")
+      SwipeDirection.RIGHT -> sendFeedback(card.id, "like")
+      SwipeDirection.UP -> {
+        addFavorite(
+          characterId = card.id,
+          slug = card.slug,
+          name = card.name,
+          universe = card.universe,
+          archetype = card.archetype,
+          description = card.description,
+        )
+        sendFeedback(card.id, "like")
+      }
+    }
+
+    if (shouldAutoAppend) {
+      loadSwipeDeck(append = true)
+    }
+  }
+
+  fun undoLastSwipe() {
+    var restored: SwipeHistoryEntry? = null
+    _uiState.update { current ->
+      val last = current.swipeHistory.lastOrNull() ?: return@update current
+      restored = last
+      current.copy(
+        swipeDeck = listOf(last.card) + current.swipeDeck.filterNot { it.id == last.card.id },
+        swipeHistory = current.swipeHistory.dropLast(1),
+        swipeLikedCount =
+          (current.swipeLikedCount - if (last.direction == SwipeDirection.RIGHT) 1 else 0)
+            .coerceAtLeast(0),
+        swipePassedCount =
+          (current.swipePassedCount - if (last.direction == SwipeDirection.LEFT) 1 else 0)
+            .coerceAtLeast(0),
+        swipeSuperLikedCount =
+          (current.swipeSuperLikedCount - if (last.direction == SwipeDirection.UP) 1 else 0)
+            .coerceAtLeast(0),
+        statusMessage = "Carte « ${last.card.name} » restaurée.",
+      )
+    }
+    val entryToRemove = restored
+    if (entryToRemove?.addedToFavorites == true) {
+      removeFavorite(entryToRemove.card.id)
+    }
   }
 
   fun loadRandomSfwImage(category: String = _uiState.value.selectedSfwCategory) {

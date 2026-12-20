@@ -7,6 +7,7 @@ import com.example.data.PublicApiParser
 import com.example.data.PublicApiSource
 import com.example.data.PublicCatalogDataSource
 import com.example.data.RecommendationHistoryDoc
+import com.example.data.SwipeDirection
 import com.example.data.UserPreferencesDoc
 import com.example.data.WaifuUserDataSource
 import com.example.data.WeightPreferencesDto
@@ -37,6 +38,9 @@ private class FakeUserDataSource : WaifuUserDataSource {
   val feedback = MutableStateFlow<Map<String, String>>(emptyMap())
   val history = MutableStateFlow<List<RecommendationHistoryDoc>>(emptyList())
   var savedPrefsCount = 0
+  val savedFavorites = mutableListOf<String>()
+  val removedFavorites = mutableListOf<String>()
+  val savedFeedback = mutableListOf<Pair<String, String>>()
 
   override fun observePreferences(userId: String): Flow<UserPreferencesDoc?> = prefs
 
@@ -76,15 +80,23 @@ private class FakeUserDataSource : WaifuUserDataSource {
     universe: String?,
     archetype: String?,
     description: String?,
-  ): Result<Unit> = Result.success(Unit)
+  ): Result<Unit> {
+    savedFavorites.add(characterId)
+    return Result.success(Unit)
+  }
 
-  override suspend fun removeFavorite(characterId: String): Result<Unit> = Result.success(Unit)
+  override suspend fun removeFavorite(characterId: String): Result<Unit> {
+    removedFavorites.add(characterId)
+    return Result.success(Unit)
+  }
 
   override suspend fun saveRating(characterId: String, score: Int): Result<Unit> =
     Result.success(Unit)
 
-  override suspend fun saveFeedback(characterId: String, value: String): Result<Unit> =
-    Result.success(Unit)
+  override suspend fun saveFeedback(characterId: String, value: String): Result<Unit> {
+    savedFeedback.add(characterId to value)
+    return Result.success(Unit)
+  }
 
   override suspend fun recordSession(
     modelVersion: String,
@@ -102,7 +114,14 @@ private class FakePublicCatalogClient : PublicCatalogDataSource {
         canonicalName = "Frieren",
         universe = "Sousou no Frieren",
         source = "AniList",
-      )
+      ),
+      CharacterSummaryDto(
+        id = "anilist_2",
+        slug = "anilist-2",
+        canonicalName = "Fern",
+        universe = "Sousou no Frieren",
+        source = "AniList",
+      ),
     )
 
   override suspend fun searchJikan(query: String): List<CharacterSummaryDto> =
@@ -231,5 +250,43 @@ class EngineClientUnitTest {
     assertFalse(cleaned.contains("secret"))
     assertFalse(cleaned.contains("<b>"))
     assertTrue(cleaned.contains("elven"))
+  }
+
+  @Test
+  fun viewModel_swipeLikePassSuperLikeAndUndo() = runTest {
+    val fakeRepo = FakeUserDataSource()
+    val vm =
+      EngineViewModel(
+        repository = fakeRepo,
+        currentUserId = "u1",
+        publicCatalogClient = FakePublicCatalogClient(),
+      )
+    vm.setSwipeSource(PublicApiSource.ANILIST)
+    advanceUntilIdle()
+    assertEquals(2, vm.uiState.value.swipeDeck.size)
+
+    val first = vm.uiState.value.swipeDeck.first()
+    vm.performSwipe(first, SwipeDirection.UP)
+    advanceUntilIdle()
+    assertEquals(1, vm.uiState.value.swipeDeck.size)
+    assertEquals(1, vm.uiState.value.swipeSuperLikedCount)
+    assertTrue(fakeRepo.savedFavorites.contains(first.id))
+    assertTrue(fakeRepo.savedFeedback.contains(first.id to "like"))
+
+    vm.undoLastSwipe()
+    advanceUntilIdle()
+    assertEquals(2, vm.uiState.value.swipeDeck.size)
+    assertEquals(first.id, vm.uiState.value.swipeDeck.first().id)
+    assertEquals(0, vm.uiState.value.swipeSuperLikedCount)
+    assertTrue(fakeRepo.removedFavorites.contains(first.id))
+
+    val second = vm.uiState.value.swipeDeck[1]
+    vm.performSwipe(first, SwipeDirection.RIGHT)
+    vm.performSwipe(second, SwipeDirection.LEFT)
+    advanceUntilIdle()
+    assertEquals(0, vm.uiState.value.swipeDeck.size)
+    assertEquals(1, vm.uiState.value.swipeLikedCount)
+    assertEquals(1, vm.uiState.value.swipePassedCount)
+    assertTrue(fakeRepo.savedFeedback.contains(second.id to "dislike"))
   }
 }
