@@ -18,5 +18,11 @@ def compute_confidence(
     user_maturity_term = min(1.0, profile.interaction_count / 15.0) * 0.20
     contradiction_penalty = min(0.25, len(features.contradictory_keys) * 0.06)
 
-    raw = completeness_term + trait_conf_term + coverage_term + user_maturity_term - contradiction_penalty
+    raw = (
+        completeness_term
+        + trait_conf_term
+        + coverage_term
+        + user_maturity_term
+        - contradiction_penalty
+    )
     return round(max(0.0, min(100.0, raw * 100.0)), 1)

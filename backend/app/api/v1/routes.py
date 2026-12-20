@@ -57,12 +57,16 @@ async def list_favorites(user: AuthenticatedUser = Depends(get_current_user)) ->
 
 
 @favorites_router.post("/{character_id}")
-async def add_favorite(character_id: str, user: AuthenticatedUser = Depends(get_current_user)) -> dict:
+async def add_favorite(
+    character_id: str, user: AuthenticatedUser = Depends(get_current_user)
+) -> dict:
     raise BackendNotConfiguredError("supabase_favorites")
 
 
 @favorites_router.delete("/{character_id}")
-async def remove_favorite(character_id: str, user: AuthenticatedUser = Depends(get_current_user)) -> dict:
+async def remove_favorite(
+    character_id: str, user: AuthenticatedUser = Depends(get_current_user)
+) -> dict:
     raise BackendNotConfiguredError("supabase_favorites")
 
 
@@ -85,7 +89,9 @@ async def update_rating(
 
 
 @ratings_router.delete("/{character_id}")
-async def delete_rating(character_id: str, user: AuthenticatedUser = Depends(get_current_user)) -> dict:
+async def delete_rating(
+    character_id: str, user: AuthenticatedUser = Depends(get_current_user)
+) -> dict:
     raise BackendNotConfiguredError("supabase_ratings")
 
 
@@ -99,7 +105,9 @@ async def send_feedback(
 
 
 @feedback_router.delete("/{character_id}")
-async def delete_feedback(character_id: str, user: AuthenticatedUser = Depends(get_current_user)) -> dict:
+async def delete_feedback(
+    character_id: str, user: AuthenticatedUser = Depends(get_current_user)
+) -> dict:
     raise BackendNotConfiguredError("supabase_feedback")
 
 

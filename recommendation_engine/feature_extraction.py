@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Set
 
 from recommendation_engine.types import (
     CATEGORY_TO_WEIGHT_GROUP,
@@ -16,10 +15,10 @@ from recommendation_engine.types import (
 @dataclass
 class ExtractedFeatures:
     character_id: str
-    group_vectors: Dict[str, Dict[str, float]]
-    observed_groups: Set[str]
-    unknown_keys: List[str]
-    contradictory_keys: List[str]
+    group_vectors: dict[str, dict[str, float]]
+    observed_groups: set[str]
+    unknown_keys: list[str]
+    contradictory_keys: list[str]
     completeness: float
     average_confidence: float
 
@@ -28,7 +27,7 @@ def map_category_to_group(category: str) -> str:
     return CATEGORY_TO_WEIGHT_GROUP.get(category.strip().lower(), "universe_atmosphere")
 
 
-def normalize_weights(raw_weights: Dict[str, float]) -> Dict[str, float]:
+def normalize_weights(raw_weights: dict[str, float]) -> dict[str, float]:
     positive = {k: max(0.0, float(v)) for k, v in raw_weights.items() if v is not None}
     total = sum(positive.values())
     if total <= 0.0:
@@ -38,11 +37,11 @@ def normalize_weights(raw_weights: Dict[str, float]) -> Dict[str, float]:
 
 def extract_features(character: CharacterRecord) -> ExtractedFeatures:
     """Transforme une fiche en vecteurs pondérés par groupe sans jamais pénaliser les inconnus."""
-    group_vectors: Dict[str, Dict[str, float]] = {}
-    observed_groups: Set[str] = set()
-    unknown_keys: List[str] = []
-    contradictory_keys: List[str] = []
-    confidences: List[float] = []
+    group_vectors: dict[str, dict[str, float]] = {}
+    observed_groups: set[str] = set()
+    unknown_keys: list[str] = []
+    contradictory_keys: list[str] = []
+    confidences: list[float] = []
 
     for trait in character.traits:
         key = f"{trait.category.strip().lower()}.{trait.normalized_value()}"

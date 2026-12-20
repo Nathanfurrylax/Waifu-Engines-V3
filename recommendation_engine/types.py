@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List, Optional, Set
 
 
 class TraitStatus(str, Enum):
@@ -28,7 +27,7 @@ class RecommendationCategory(str, Enum):
     FREE_EXPLORATION = "free_exploration"
 
 
-DEFAULT_GROUP_WEIGHTS: Dict[str, float] = {
+DEFAULT_GROUP_WEIGHTS: dict[str, float] = {
     "personality": 0.25,
     "appearance_style": 0.20,
     "archetype": 0.20,
@@ -37,7 +36,7 @@ DEFAULT_GROUP_WEIGHTS: Dict[str, float] = {
     "narrative_role": 0.10,
 }
 
-CATEGORY_TO_WEIGHT_GROUP: Dict[str, str] = {
+CATEGORY_TO_WEIGHT_GROUP: dict[str, str] = {
     "personality": "personality",
     "temperament": "personality",
     "appearance": "appearance_style",
@@ -50,14 +49,14 @@ CATEGORY_TO_WEIGHT_GROUP: Dict[str, str] = {
     "role": "narrative_role",
 }
 
-DEFAULT_SCORE_COEFFS: Dict[str, float] = {
+DEFAULT_SCORE_COEFFS: dict[str, float] = {
     "C": 0.35,  # Similarité structurelle des caractéristiques
     "E": 0.20,  # Similarité sémantique (embeddings)
     "P": 0.30,  # Correspondance avec le profil appris
     "D": 0.15,  # Potentiel de découverte
 }
 
-DEFAULT_EXPLORATION_RATIOS: Dict[RecommendationCategory, float] = {
+DEFAULT_EXPLORATION_RATIOS: dict[RecommendationCategory, float] = {
     RecommendationCategory.DIRECT_SIMILARITY: 0.40,
     RecommendationCategory.NEIGHBOR_DISCOVERY: 0.35,
     RecommendationCategory.FREE_EXPLORATION: 0.25,
@@ -69,14 +68,14 @@ class TraitEntry:
     category: str
     value: str
     status: TraitStatus = TraitStatus.CONFIRMED
-    intensity: Optional[float] = 1.0
+    intensity: float | None = 1.0
     confidence: float = 0.8
     source: str = "manual"
 
     def normalized_value(self) -> str:
         return self.value.strip().lower().replace(" ", "_")
 
-    def effective_weight(self) -> Optional[float]:
+    def effective_weight(self) -> float | None:
         """Retourne le poids effectif ou None si le trait ne doit pas participer."""
         if self.status in (TraitStatus.UNKNOWN, TraitStatus.ABSENT):
             return None
@@ -96,19 +95,19 @@ class CharacterRecord:
     name: str
     slug: str = ""
     description: str = ""
-    universe: Optional[str] = None
-    work_type: Optional[str] = None
-    traits: List[TraitEntry] = field(default_factory=list)
-    canonical_id: Optional[str] = None
+    universe: str | None = None
+    work_type: str | None = None
+    traits: list[TraitEntry] = field(default_factory=list)
+    canonical_id: str | None = None
 
     def effective_id(self) -> str:
         return self.canonical_id or self.character_id
 
-    def primary_archetype(self) -> Optional[str]:
+    def primary_archetype(self) -> str | None:
         for trait in self.traits:
-            if (
-                trait.category.lower() == "archetype"
-                and trait.status not in (TraitStatus.UNKNOWN, TraitStatus.ABSENT)
+            if trait.category.lower() == "archetype" and trait.status not in (
+                TraitStatus.UNKNOWN,
+                TraitStatus.ABSENT,
             ):
                 return trait.normalized_value()
         return None
@@ -117,19 +116,19 @@ class CharacterRecord:
 @dataclass
 class UserInteractionState:
     user_id: str
-    favorites: Set[str] = field(default_factory=set)
-    ratings: Dict[str, int] = field(default_factory=dict)  # character_id -> 1..10
-    feedback: Dict[str, FeedbackType] = field(default_factory=dict)
-    seen_in_session: Set[str] = field(default_factory=set)
-    custom_group_weights: Optional[Dict[str, float]] = None
+    favorites: set[str] = field(default_factory=set)
+    ratings: dict[str, int] = field(default_factory=dict)  # character_id -> 1..10
+    feedback: dict[str, FeedbackType] = field(default_factory=dict)
+    seen_in_session: set[str] = field(default_factory=set)
+    custom_group_weights: dict[str, float] | None = None
 
 
 @dataclass
 class PreferenceCluster:
     cluster_index: int
-    member_ids: List[str]
-    group_vectors: Dict[str, Dict[str, float]]
-    archetype_hint: Optional[str] = None
+    member_ids: list[str]
+    group_vectors: dict[str, dict[str, float]]
+    archetype_hint: str | None = None
 
 
 @dataclass
@@ -137,10 +136,10 @@ class UserProfile:
     user_id: str
     maturity_level: int
     interaction_count: int
-    group_weights: Dict[str, float]
-    positive_vectors: Dict[str, Dict[str, float]]
-    negative_vectors: Dict[str, Dict[str, float]]
-    clusters: List[PreferenceCluster] = field(default_factory=list)
+    group_weights: dict[str, float]
+    positive_vectors: dict[str, dict[str, float]]
+    negative_vectors: dict[str, dict[str, float]]
+    clusters: list[PreferenceCluster] = field(default_factory=list)
     profile_consistency: float = 0.5
 
 
@@ -167,19 +166,19 @@ class RecommendationItem:
     confidence: float
     category: RecommendationCategory
     score_breakdown: ScoreBreakdown
-    reasons: List[RecommendationReason]
-    unknown_traits_ignored: List[str]
+    reasons: list[RecommendationReason]
+    unknown_traits_ignored: list[str]
     model_version: str
     embedding_version: str
     is_estimated: bool = True
-    cluster_index: Optional[int] = None
+    cluster_index: int | None = None
 
 
 @dataclass(frozen=True)
 class RecommendationBatch:
-    items: List[RecommendationItem]
+    items: list[RecommendationItem]
     threshold_applied: float
     mmr_lambda: float
-    allocation: Dict[str, int]
+    allocation: dict[str, int]
     model_version: str
     embedding_version: str

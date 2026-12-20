@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Callable, List, Sequence, TypeVar
+from collections.abc import Callable, Sequence
+from typing import TypeVar
 
 T = TypeVar("T")
 
@@ -13,13 +14,13 @@ def mmr_select(
     similarity_fn: Callable[[T, T], float],
     limit: int,
     lambda_param: float = 0.72,
-) -> List[T]:
+) -> list[T]:
     """Sélectionne jusqu'à `limit` éléments en équilibrant pertinence et diversité."""
     if limit <= 0 or not items:
         return []
     lam = max(0.0, min(1.0, lambda_param))
     remaining = list(items)
-    selected: List[T] = []
+    selected: list[T] = []
 
     # Premier élément : pertinence maximale
     first_idx = max(range(len(remaining)), key=lambda i: relevance_fn(remaining[i]))

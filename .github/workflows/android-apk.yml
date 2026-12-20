@@ -76,10 +76,15 @@ jobs:
       - name: Exécuter les tests unitaires et générer l'APK Debug
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
 
+      - name: Ranger l'APK dans le dossier des livrables
+        run: |
+          mkdir -p artifacts/apk
+          cp app/build/outputs/apk/debug/app-debug.apk artifacts/apk/waifu-engine-debug.apk
+
       - name: Publier l'APK en artifact téléchargeable
         uses: actions/upload-artifact@v4
         with:
           name: waifu-engine-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: artifacts/apk/waifu-engine-debug.apk
           if-no-files-found: error
           retention-days: 30

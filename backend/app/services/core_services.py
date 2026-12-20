@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import secrets
 import time
-from typing import Dict, List, Optional
 
 from backend.app.repositories.interfaces import RepositoryProtocol, StoredReport, StoredSession
 from recommendation_engine.engine import RecommendationEngine
@@ -26,13 +25,15 @@ class CatalogService:
     def __init__(self, repo: RepositoryProtocol) -> None:
         self.repo = repo
 
-    def list_characters(self, query: str = "", page: int = 1, page_size: int = 20) -> List[CharacterRecord]:
+    def list_characters(
+        self, query: str = "", page: int = 1, page_size: int = 20
+    ) -> list[CharacterRecord]:
         return self.repo.list_characters(query=query, page=page, page_size=page_size)
 
-    def get_character(self, character_id: str) -> Optional[CharacterRecord]:
+    def get_character(self, character_id: str) -> CharacterRecord | None:
         return self.repo.get_character(character_id)
 
-    def compare_characters(self, character_id_a: str, character_id_b: str) -> Optional[Dict]:
+    def compare_characters(self, character_id_a: str, character_id_b: str) -> dict | None:
         char_a = self.repo.get_character(character_id_a)
         char_b = self.repo.get_character(character_id_b)
         if not char_a or not char_b:
@@ -42,13 +43,23 @@ class CatalogService:
         sim = compare_features(feat_a, feat_b)
 
         unknown_traits = sorted(set(feat_a.unknown_keys) | set(feat_b.unknown_keys))
-        contradictory_traits = sorted(set(feat_a.contradictory_keys) | set(feat_b.contradictory_keys))
+        contradictory_traits = sorted(
+            set(feat_a.contradictory_keys) | set(feat_b.contradictory_keys)
+        )
 
         trait_rows = []
         cats = {t.category for t in char_a.traits} | {t.category for t in char_b.traits}
         for cat in sorted(cats):
-            vals_a = [t.value for t in char_a.traits if t.category == cat and t.status not in (TraitStatus.UNKNOWN, TraitStatus.ABSENT)]
-            vals_b = [t.value for t in char_b.traits if t.category == cat and t.status not in (TraitStatus.UNKNOWN, TraitStatus.ABSENT)]
+            vals_a = [
+                t.value
+                for t in char_a.traits
+                if t.category == cat and t.status not in (TraitStatus.UNKNOWN, TraitStatus.ABSENT)
+            ]
+            vals_b = [
+                t.value
+                for t in char_b.traits
+                if t.category == cat and t.status not in (TraitStatus.UNKNOWN, TraitStatus.ABSENT)
+            ]
             if not vals_a or not vals_b:
                 relation = "unknown_not_penalized"
             elif set(v.lower() for v in vals_a) & set(v.lower() for v in vals_b):
@@ -81,7 +92,7 @@ class InteractionService:
     def remove_favorite(self, user_id: str, character_id: str) -> None:
         self.repo.remove_favorite(user_id, character_id)
 
-    def list_favorites(self, user_id: str) -> List[CharacterRecord]:
+    def list_favorites(self, user_id: str) -> list[CharacterRecord]:
         return self.repo.list_favorites(user_id)
 
     def rate(self, user_id: str, character_id: str, score: int) -> str:
@@ -98,16 +109,22 @@ class InteractionService:
     def delete_feedback(self, user_id: str, character_id: str) -> None:
         self.repo.delete_feedback(user_id, character_id)
 
-    def report_character(self, user_id: str, character_id: str, category: str, description: str) -> StoredReport:
+    def report_character(
+        self, user_id: str, character_id: str, category: str, description: str
+    ) -> StoredReport:
         return self.repo.create_report(user_id, character_id, category, description)
 
 
 class RecommendationService:
-    def __init__(self, repo: RepositoryProtocol, engine: Optional[RecommendationEngine] = None) -> None:
+    def __init__(
+        self, repo: RepositoryProtocol, engine: RecommendationEngine | None = None
+    ) -> None:
         self.repo = repo
         self.engine = engine or RecommendationEngine()
 
-    def get_or_refresh(self, user_id: str, limit: int = 20, force_refresh: bool = False) -> RecommendationBatch:
+    def get_or_refresh(
+        self, user_id: str, limit: int = 20, force_refresh: bool = False
+    ) -> RecommendationBatch:
         if not force_refresh:
             existing = self.repo.get_latest_batch(user_id)
             if existing is not None:
@@ -118,7 +135,7 @@ class RecommendationService:
         self.repo.save_recommendation_batch(user_id, batch)
         return batch
 
-    def get_explanation(self, user_id: str, character_id: str) -> Optional[RecommendationItem]:
+    def get_explanation(self, user_id: str, character_id: str) -> RecommendationItem | None:
         batch = self.repo.get_latest_batch(user_id)
         if batch is None:
             return None
@@ -133,12 +150,12 @@ class RecommendationService:
         state = self.repo.get_interaction_state(user_id)
         return build_user_profile(state, feature_map)
 
-    def update_weights(self, user_id: str, weights: Dict[str, float]) -> None:
+    def update_weights(self, user_id: str, weights: dict[str, float]) -> None:
         if any(v < 0.0 for v in weights.values()):
             raise ValueError("Les poids ne peuvent pas être négatifs.")
         self.repo.set_custom_weights(user_id, weights)
 
-    def get_history(self, user_id: str) -> List[StoredSession]:
+    def get_history(self, user_id: str) -> list[StoredSession]:
         return self.repo.list_sessions(user_id)
 
 
@@ -153,7 +170,7 @@ class DiscordLinkService:
     def _hash_code(raw_code: str) -> str:
         return hashlib.sha256(raw_code.strip().encode("utf-8")).hexdigest()
 
-    def generate_link_code(self, user_id: str, now_ts: Optional[float] = None) -> tuple[str, float]:
+    def generate_link_code(self, user_id: str, now_ts: float | None = None) -> tuple[str, float]:
         code = secrets.token_urlsafe(9)
         expires_at = (now_ts if now_ts is not None else time.time()) + self.ttl_seconds
         self.repo.store_discord_link_code(self._hash_code(code), user_id, expires_at)
@@ -163,10 +180,10 @@ class DiscordLinkService:
         self,
         raw_code: str,
         discord_user_id: str,
-        now_ts: Optional[float] = None,
-    ) -> Optional[str]:
+        now_ts: float | None = None,
+    ) -> str | None:
         ts = now_ts if now_ts is not None else time.time()
         return self.repo.consume_discord_link_code(self._hash_code(raw_code), discord_user_id, ts)
 
-    def resolve_user(self, discord_user_id: str) -> Optional[str]:
+    def resolve_user(self, discord_user_id: str) -> str | None:
         return self.repo.get_user_id_by_discord(discord_user_id)

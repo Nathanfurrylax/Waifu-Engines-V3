@@ -9,7 +9,9 @@ from recommendation_engine.evaluation import evaluate_batch_by_category
 from recommendation_engine.types import RecommendationBatch
 
 
-def summarize_batch(batch: RecommendationBatch, relevant_ids: set[str], evaluated_ids: set[str], catalog_size: int) -> str:
+def summarize_batch(
+    batch: RecommendationBatch, relevant_ids: set[str], evaluated_ids: set[str], catalog_size: int
+) -> str:
     report = evaluate_batch_by_category(
         items=batch.items,
         relevant_ids=relevant_ids,

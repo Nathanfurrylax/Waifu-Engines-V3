@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
-
 from providers.base import CharacterProvider
 
 
 class ProviderRegistry:
     def __init__(self) -> None:
-        self._providers: Dict[str, CharacterProvider] = {}
+        self._providers: dict[str, CharacterProvider] = {}
         self._disabled: set[str] = set()
 
     def register(self, provider: CharacterProvider) -> None:
@@ -18,7 +16,7 @@ class ProviderRegistry:
         if not provider.metadata.is_enabled:
             self._disabled.add(code)
 
-    def get(self, code: str) -> Optional[CharacterProvider]:
+    def get(self, code: str) -> CharacterProvider | None:
         if code in self._disabled:
             return None
         return self._providers.get(code)
@@ -30,7 +28,5 @@ class ProviderRegistry:
         if code in self._providers:
             self._disabled.discard(code)
 
-    def list_enabled(self) -> List[CharacterProvider]:
-        return [
-            p for code, p in self._providers.items() if code not in self._disabled
-        ]
+    def list_enabled(self) -> list[CharacterProvider]:
+        return [p for code, p in self._providers.items() if code not in self._disabled]

@@ -58,9 +58,7 @@ class TestRecommendationEngine(unittest.TestCase):
         self.assertAlmostEqual(sim_unk.score, 1.0, places=4)
         self.assertLess(sim_unk.coverage, sim_full.coverage)
 
-        profile = build_user_profile(
-            UserInteractionState(user_id="u1", favorites={"a"}), {"a": fa}
-        )
+        profile = build_user_profile(UserInteractionState(user_id="u1", favorites={"a"}), {"a": fa})
         conf_full = compute_confidence(fb_full, sim_full.coverage, profile)
         conf_unk = compute_confidence(fb_unk, sim_unk.coverage, profile)
         self.assertLess(conf_unk, conf_full)
@@ -84,33 +82,78 @@ class TestRecommendationEngine(unittest.TestCase):
         # Non-régression : un candidat d'exploration à score 15 ne doit pas être supprimé
         # lorsque le catalogue est restreint.
         small_scores = [80.0, 65.0, 15.0]
-        small_threshold = compute_dynamic_threshold(small_scores, interaction_count=5, min_results=3)
+        small_threshold = compute_dynamic_threshold(
+            small_scores, interaction_count=5, min_results=3
+        )
         self.assertLessEqual(small_threshold, 15.0)
 
     def test_deduplication_and_explanations_and_multi_cluster(self) -> None:
         catalog = [
-            CharacterRecord("fav1", "Fav Calm", universe="u1", traits=[
-                TraitEntry("personality", "calm"), TraitEntry("archetype", "kuudere"),
-            ]),
-            CharacterRecord("fav2", "Fav Hyper", universe="u2", traits=[
-                TraitEntry("personality", "energetic"), TraitEntry("archetype", "genki"),
-            ]),
-            CharacterRecord("dup_fav1", "Dup", canonical_id="fav1", universe="u1", traits=[
-                TraitEntry("personality", "calm"), TraitEntry("archetype", "kuudere"),
-            ]),
-            CharacterRecord("rejected", "No", universe="u3", traits=[
-                TraitEntry("personality", "arrogant"), TraitEntry("archetype", "tsundere"),
-            ]),
-            CharacterRecord("cand1", "Cand Calm", universe="u1", traits=[
-                TraitEntry("personality", "calm"), TraitEntry("archetype", "kuudere"),
-            ]),
-            CharacterRecord("cand2", "Cand Hyper", universe="u4", traits=[
-                TraitEntry("personality", "energetic"), TraitEntry("archetype", "genki"),
-            ]),
-            CharacterRecord("cand3", "Cand New", universe="u5", traits=[
-                TraitEntry("personality", "mysterious"), TraitEntry("archetype", "dandere"),
-                TraitEntry("appearance", "hair_color", TraitStatus.UNKNOWN, None, 0.0),
-            ]),
+            CharacterRecord(
+                "fav1",
+                "Fav Calm",
+                universe="u1",
+                traits=[
+                    TraitEntry("personality", "calm"),
+                    TraitEntry("archetype", "kuudere"),
+                ],
+            ),
+            CharacterRecord(
+                "fav2",
+                "Fav Hyper",
+                universe="u2",
+                traits=[
+                    TraitEntry("personality", "energetic"),
+                    TraitEntry("archetype", "genki"),
+                ],
+            ),
+            CharacterRecord(
+                "dup_fav1",
+                "Dup",
+                canonical_id="fav1",
+                universe="u1",
+                traits=[
+                    TraitEntry("personality", "calm"),
+                    TraitEntry("archetype", "kuudere"),
+                ],
+            ),
+            CharacterRecord(
+                "rejected",
+                "No",
+                universe="u3",
+                traits=[
+                    TraitEntry("personality", "arrogant"),
+                    TraitEntry("archetype", "tsundere"),
+                ],
+            ),
+            CharacterRecord(
+                "cand1",
+                "Cand Calm",
+                universe="u1",
+                traits=[
+                    TraitEntry("personality", "calm"),
+                    TraitEntry("archetype", "kuudere"),
+                ],
+            ),
+            CharacterRecord(
+                "cand2",
+                "Cand Hyper",
+                universe="u4",
+                traits=[
+                    TraitEntry("personality", "energetic"),
+                    TraitEntry("archetype", "genki"),
+                ],
+            ),
+            CharacterRecord(
+                "cand3",
+                "Cand New",
+                universe="u5",
+                traits=[
+                    TraitEntry("personality", "mysterious"),
+                    TraitEntry("archetype", "dandere"),
+                    TraitEntry("appearance", "hair_color", TraitStatus.UNKNOWN, None, 0.0),
+                ],
+            ),
         ]
         state = UserInteractionState(
             user_id="u1",

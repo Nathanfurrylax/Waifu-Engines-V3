@@ -200,7 +200,9 @@ Toutes les sources ci-dessous sont **gratuites, sans clé API** et disponibles �
 
 ```text
 waifu-recommendation-engine/
-├── app/                     # Client Android natif (Kotlin / Jetpack Compose / Firebase / Coil)
+├── app/                     # Code source Android (Kotlin / Jetpack Compose / Firebase / Coil)
+├── artifacts/
+│   └── apk/                 # APK livrables générés (non versionnés)
 ├── backend/                 # API FastAPI versionnée /api/v1/, services, middlewares & tests
 ├── recommendation_engine/   # Moteur pur Python (similarité, embeddings, MMR, seuil, métriques)
 ├── providers/               # Adaptateurs AniList, Jikan, Waifu.pics SFW, Manuel, cache & rate limit
@@ -216,6 +218,8 @@ waifu-recommendation-engine/
 ├── CHANGELOG.md             # Historique des versions (Keep a Changelog)
 └── pyproject.toml           # Configuration Python et dépendances
 ```
+
+Le code source Android reste dans `app/`. Les sorties de compilation Gradle restent dans `app/build/` (ignoré par Git) ; l'APK prêt à télécharger est rangé à part dans `artifacts/apk/` par le workflow GitHub Actions. Aucun binaire APK n'est commité avec les sources.
 
 ---
 
@@ -254,8 +258,10 @@ FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js
 
 ```bash
 ./gradlew :app:testDebugUnitTest
-./gradlew :app:compileDebugKotlin
+./gradlew :app:assembleDebug
 ```
+
+L'APK local est généré dans `app/build/outputs/apk/debug/app-debug.apk`. Le workflow GitHub Actions le publie séparément comme artifact téléchargeable `waifu-engine-debug-apk` ; les APK ne sont pas ajoutés au dépôt.
 
 > [!TIP]
 > Dans l'application Android, l'onglet **Catalogue** fonctionne immédiatement grâce aux APIs gratuites **AniList**, **Jikan / MAL** et **Waifu.pics SFW**. Pour brancher votre serveur FastAPI local depuis l'émulateur Android, saisissez `http://10.0.2.2:8000` dans l'onglet **Profil**.

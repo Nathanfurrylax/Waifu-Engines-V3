@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
-
 from providers.base import CharacterProvider, ProviderCharacterDTO, ProviderMetadata
 
 
 class ManualCharacterProvider(CharacterProvider):
-    def __init__(self, initial_entries: Optional[List[ProviderCharacterDTO]] = None) -> None:
+    def __init__(self, initial_entries: list[ProviderCharacterDTO] | None = None) -> None:
         self.metadata = ProviderMetadata(
             code="manual",
             name="Saisie manuelle contrôlée",
@@ -17,14 +15,14 @@ class ManualCharacterProvider(CharacterProvider):
             image_allowed=True,
             rate_limit_rpm=600,
         )
-        self._entries: Dict[str, ProviderCharacterDTO] = {}
+        self._entries: dict[str, ProviderCharacterDTO] = {}
         for entry in initial_entries or []:
             self._entries[entry.external_id] = entry
 
     def add(self, dto: ProviderCharacterDTO) -> None:
         self._entries[dto.external_id] = dto
 
-    async def search(self, query: str) -> List[ProviderCharacterDTO]:
+    async def search(self, query: str) -> list[ProviderCharacterDTO]:
         needle = query.strip().lower()
         if not needle:
             return list(self._entries.values())
@@ -36,10 +34,10 @@ class ManualCharacterProvider(CharacterProvider):
             or (entry.universe and needle in entry.universe.lower())
         ]
 
-    async def get_character(self, external_id: str) -> Optional[ProviderCharacterDTO]:
+    async def get_character(self, external_id: str) -> ProviderCharacterDTO | None:
         return self._entries.get(external_id)
 
-    async def get_characters(self, page: int = 1) -> List[ProviderCharacterDTO]:
+    async def get_characters(self, page: int = 1) -> list[ProviderCharacterDTO]:
         page_size = 20
         start = max(0, (page - 1) * page_size)
         return list(self._entries.values())[start : start + page_size]

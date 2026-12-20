@@ -50,7 +50,10 @@ def rebuild_from_json(input_path: str, version: str = "tfidf-v1.0.0") -> dict:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage : python3 scripts/rebuild_embeddings.py <catalogue.json> [version]", file=sys.stderr)
+        print(
+            "Usage : python3 scripts/rebuild_embeddings.py <catalogue.json> [version]",
+            file=sys.stderr,
+        )
         sys.exit(2)
     ver = sys.argv[2] if len(sys.argv) >= 3 else "tfidf-v1.0.0"
     print(json.dumps(rebuild_from_json(sys.argv[1], version=ver), indent=2, ensure_ascii=False))

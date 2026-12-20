@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 
 def compute_dynamic_threshold(
@@ -18,7 +18,9 @@ def compute_dynamic_threshold(
     sorted_scores = sorted(scores, reverse=True)
     # Plus le profil est mature et riche en candidats, plus le seuil devient sélectif.
     maturity_factor = min(1.0, interaction_count / 20.0)
-    quantile_idx = min(len(sorted_scores) - 1, int(len(sorted_scores) * (0.75 - 0.35 * maturity_factor)))
+    quantile_idx = min(
+        len(sorted_scores) - 1, int(len(sorted_scores) * (0.75 - 0.35 * maturity_factor))
+    )
     base_threshold = sorted_scores[quantile_idx]
 
     # Plafond pour garantir au moins min_results lorsque le catalogue le permet.

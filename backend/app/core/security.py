@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 import jwt
 from fastapi import Header
@@ -15,7 +14,7 @@ from backend.app.core.exceptions import AuthenticationError, AuthorizationError
 @dataclass(frozen=True)
 class AuthenticatedUser:
     user_id: str
-    email: Optional[str] = None
+    email: str | None = None
     role: str = "user"
 
 
@@ -43,7 +42,7 @@ def decode_supabase_jwt(token: str) -> AuthenticatedUser:
 
 
 async def get_current_user(
-    authorization: Optional[str] = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> AuthenticatedUser:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise AuthenticationError("En-tête Authorization Bearer manquant.")

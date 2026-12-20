@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 @dataclass(frozen=True)
 class ProviderMetadata:
     code: str
     name: str
-    base_url: Optional[str] = None
+    base_url: str | None = None
     is_enabled: bool = False
     ml_allowed: bool = False
     image_allowed: bool = False
@@ -23,29 +23,29 @@ class ProviderCharacterDTO:
     provider_code: str
     external_id: str
     name: str
-    source_url: Optional[str] = None
+    source_url: str | None = None
     description: str = ""
-    universe: Optional[str] = None
-    work_type: Optional[str] = None
-    alt_names: List[str] = field(default_factory=list)
-    traits: List[Dict[str, Any]] = field(default_factory=list)
-    primary_image_url: Optional[str] = None
-    license_or_tos: Optional[str] = None
+    universe: str | None = None
+    work_type: str | None = None
+    alt_names: list[str] = field(default_factory=list)
+    traits: list[dict[str, Any]] = field(default_factory=list)
+    primary_image_url: str | None = None
+    license_or_tos: str | None = None
 
 
 class CharacterProvider(ABC):
     metadata: ProviderMetadata
 
     @abstractmethod
-    async def search(self, query: str) -> List[ProviderCharacterDTO]:
+    async def search(self, query: str) -> list[ProviderCharacterDTO]:
         raise NotImplementedError
 
     @abstractmethod
-    async def get_character(self, external_id: str) -> Optional[ProviderCharacterDTO]:
+    async def get_character(self, external_id: str) -> ProviderCharacterDTO | None:
         raise NotImplementedError
 
     @abstractmethod
-    async def get_characters(self, page: int = 1) -> List[ProviderCharacterDTO]:
+    async def get_characters(self, page: int = 1) -> list[ProviderCharacterDTO]:
         raise NotImplementedError
 
     @abstractmethod

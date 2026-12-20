@@ -42,39 +42,63 @@ class TestRecommendationEngineAdvanced(unittest.TestCase):
         self.assertEqual([x[0] for x in selected], ["a1", "b1"])
 
     def test_multi_profile_clustering_detects_two_tastes(self) -> None:
-        c_calm = CharacterRecord("f1", "Calm", traits=[
-            TraitEntry("personality", "calm"), TraitEntry("archetype", "kuudere"),
-        ])
-        c_hyper = CharacterRecord("f2", "Hyper", traits=[
-            TraitEntry("personality", "energetic"), TraitEntry("archetype", "genki"),
-        ])
+        c_calm = CharacterRecord(
+            "f1",
+            "Calm",
+            traits=[
+                TraitEntry("personality", "calm"),
+                TraitEntry("archetype", "kuudere"),
+            ],
+        )
+        c_hyper = CharacterRecord(
+            "f2",
+            "Hyper",
+            traits=[
+                TraitEntry("personality", "energetic"),
+                TraitEntry("archetype", "genki"),
+            ],
+        )
         fmap = {c.character_id: extract_features(c) for c in (c_calm, c_hyper)}
         profile = build_user_profile(UserInteractionState("u", favorites={"f1", "f2"}), fmap)
         self.assertEqual(len(profile.clusters), 2)
 
     def test_negative_feedback_penalizes_similar_candidate(self) -> None:
         catalog = [
-            CharacterRecord("fav", "Fav", universe="u1", traits=[TraitEntry("personality", "kind")]),
-            CharacterRecord("bad", "Bad", universe="u2", traits=[TraitEntry("personality", "cruel")]),
-            CharacterRecord("like_fav", "Good", universe="u1", traits=[TraitEntry("personality", "kind")]),
-            CharacterRecord("like_bad", "Bad2", universe="u2", traits=[TraitEntry("personality", "cruel")]),
+            CharacterRecord(
+                "fav", "Fav", universe="u1", traits=[TraitEntry("personality", "kind")]
+            ),
+            CharacterRecord(
+                "bad", "Bad", universe="u2", traits=[TraitEntry("personality", "cruel")]
+            ),
+            CharacterRecord(
+                "like_fav", "Good", universe="u1", traits=[TraitEntry("personality", "kind")]
+            ),
+            CharacterRecord(
+                "like_bad", "Bad2", universe="u2", traits=[TraitEntry("personality", "cruel")]
+            ),
         ]
-        state = UserInteractionState(
-            "u", favorites={"fav"}, feedback={"bad": FeedbackType.DISLIKE}
-        )
+        state = UserInteractionState("u", favorites={"fav"}, feedback={"bad": FeedbackType.DISLIKE})
         batch = RecommendationEngine().recommend(catalog, state, limit=2)
         scores = {i.character_id: i.compatibility for i in batch.items}
         self.assertGreater(scores["like_fav"], scores["like_bad"])
 
     def test_contradictory_trait_lowers_confidence(self) -> None:
-        clean = CharacterRecord("a", "Clean", traits=[
-            TraitEntry("personality", "calm", TraitStatus.CONFIRMED, 1.0, 0.9),
-            TraitEntry("archetype", "kuudere", TraitStatus.CONFIRMED, 1.0, 0.9),
-        ])
-        contradicted = CharacterRecord("b", "Mixed", traits=[
-            TraitEntry("personality", "calm", TraitStatus.CONTRADICTORY, 1.0, 0.9),
-            TraitEntry("archetype", "kuudere", TraitStatus.CONFIRMED, 1.0, 0.9),
-        ])
+        clean = CharacterRecord(
+            "a",
+            "Clean",
+            traits=[
+                TraitEntry("personality", "calm", TraitStatus.CONFIRMED, 1.0, 0.9),
+                TraitEntry("archetype", "kuudere", TraitStatus.CONFIRMED, 1.0, 0.9),
+            ],
+        )
+        contradicted = CharacterRecord(
+            "b",
+            "Mixed",
+            traits=[
+                TraitEntry("personality", "calm", TraitStatus.CONTRADICTORY, 1.0, 0.9),
+                TraitEntry("archetype", "kuudere", TraitStatus.CONFIRMED, 1.0, 0.9),
+            ],
+        )
         f_clean = extract_features(clean)
         f_contra = extract_features(contradicted)
         profile = build_user_profile(UserInteractionState("u", favorites={"a"}), {"a": f_clean})

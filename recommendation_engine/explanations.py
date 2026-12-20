@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
-
 from recommendation_engine.types import RecommendationCategory, RecommendationReason
 
-_GROUP_LABELS: Dict[str, str] = {
+_GROUP_LABELS: dict[str, str] = {
     "personality": "Personnalité",
     "appearance_style": "Apparence & style",
     "archetype": "Archétype",
@@ -17,13 +15,13 @@ _GROUP_LABELS: Dict[str, str] = {
 
 
 def build_reasons(
-    group_scores: Dict[str, float],
+    group_scores: dict[str, float],
     category: RecommendationCategory,
-    cluster_index: Optional[int] = None,
+    cluster_index: int | None = None,
     max_reasons: int = 4,
-) -> List[RecommendationReason]:
+) -> list[RecommendationReason]:
     ordered = sorted(group_scores.items(), key=lambda kv: kv[1], reverse=True)
-    reasons: List[RecommendationReason] = []
+    reasons: list[RecommendationReason] = []
     for group, sim in ordered[:max_reasons]:
         label = _GROUP_LABELS.get(group, group)
         reasons.append(

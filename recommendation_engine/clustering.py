@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
-
 from recommendation_engine.feature_extraction import ExtractedFeatures
 from recommendation_engine.similarity import compare_vector_dicts
 from recommendation_engine.types import PreferenceCluster
 
 
 def _average_vectors(
-    items: List[Tuple[str, ExtractedFeatures, float]],
-) -> Dict[str, Dict[str, float]]:
-    accum: Dict[str, Dict[str, float]] = {}
-    weight_sums: Dict[str, float] = {}
+    items: list[tuple[str, ExtractedFeatures, float]],
+) -> dict[str, dict[str, float]]:
+    accum: dict[str, dict[str, float]] = {}
+    weight_sums: dict[str, float] = {}
     for _, feat, weight in items:
         for group, traits in feat.group_vectors.items():
             target = accum.setdefault(group, {})
@@ -21,7 +19,7 @@ def _average_vectors(
             for key, value in traits.items():
                 target[key] = target.get(key, 0.0) + value * weight
 
-    result: Dict[str, Dict[str, float]] = {}
+    result: dict[str, dict[str, float]] = {}
     for group, traits in accum.items():
         denom = weight_sums.get(group, 1.0) or 1.0
         result[group] = {k: v / denom for k, v in traits.items()}
@@ -29,15 +27,15 @@ def _average_vectors(
 
 
 def build_preference_clusters(
-    positive_items: List[Tuple[str, ExtractedFeatures, float]],
+    positive_items: list[tuple[str, ExtractedFeatures, float]],
     similarity_threshold: float = 0.42,
     max_clusters: int = 4,
-) -> List[PreferenceCluster]:
+) -> list[PreferenceCluster]:
     """Regroupe les personnages appréciés par similarité gloutonne déterministe."""
     if not positive_items:
         return []
 
-    raw_clusters: List[List[Tuple[str, ExtractedFeatures, float]]] = []
+    raw_clusters: list[list[tuple[str, ExtractedFeatures, float]]] = []
     for item in positive_items:
         _, feat, _ = item
         best_idx = -1
@@ -48,12 +46,14 @@ def build_preference_clusters(
             if sim > best_sim:
                 best_sim = sim
                 best_idx = idx
-        if best_idx >= 0 and (best_sim >= similarity_threshold or len(raw_clusters) >= max_clusters):
+        if best_idx >= 0 and (
+            best_sim >= similarity_threshold or len(raw_clusters) >= max_clusters
+        ):
             raw_clusters[best_idx].append(item)
         else:
             raw_clusters.append([item])
 
-    clusters: List[PreferenceCluster] = []
+    clusters: list[PreferenceCluster] = []
     for idx, items in enumerate(raw_clusters):
         centroid = _average_vectors(items)
         archetype_hint = None
