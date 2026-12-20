@@ -1,15 +1,107 @@
 package com.example
 
 import com.example.data.EngineApiClientFactory
+import com.example.data.FavoriteCharacterDoc
+import com.example.data.RecommendationHistoryDoc
+import com.example.data.UserPreferencesDoc
+import com.example.data.WaifuUserDataSource
 import com.example.data.WeightPreferencesDto
+import com.example.data.WeightsMapDoc
 import com.example.ui.EngineViewModel
 import com.example.ui.theme.AppDensity
 import com.example.ui.theme.AppThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Before
 import org.junit.Test
 
+private class FakeUserDataSource : WaifuUserDataSource {
+  val prefs = MutableStateFlow<UserPreferencesDoc?>(null)
+  val favorites = MutableStateFlow<List<FavoriteCharacterDoc>>(emptyList())
+  val ratings = MutableStateFlow<Map<String, Int>>(emptyMap())
+  val feedback = MutableStateFlow<Map<String, String>>(emptyMap())
+  val history = MutableStateFlow<List<RecommendationHistoryDoc>>(emptyList())
+  var savedPrefsCount = 0
+
+  override fun observePreferences(userId: String): Flow<UserPreferencesDoc?> = prefs
+
+  override fun observeFavorites(userId: String): Flow<List<FavoriteCharacterDoc>> = favorites
+
+  override fun observeRatings(userId: String): Flow<Map<String, Int>> = ratings
+
+  override fun observeFeedback(userId: String): Flow<Map<String, String>> = feedback
+
+  override fun observeHistory(userId: String): Flow<List<RecommendationHistoryDoc>> = history
+
+  override suspend fun savePreferences(
+    themeMode: String,
+    density: String,
+    animationsEnabled: Boolean,
+    serverUrl: String,
+    weights: WeightsMapDoc,
+  ): Result<Unit> {
+    savedPrefsCount++
+    prefs.value =
+      UserPreferencesDoc(
+        id = "u1",
+        userId = "u1",
+        themeMode = themeMode,
+        density = density,
+        animationsEnabled = animationsEnabled,
+        serverUrl = serverUrl,
+        weights = weights,
+      )
+    return Result.success(Unit)
+  }
+
+  override suspend fun saveFavorite(
+    characterId: String,
+    slug: String,
+    name: String,
+    universe: String?,
+    archetype: String?,
+    description: String?,
+  ): Result<Unit> = Result.success(Unit)
+
+  override suspend fun removeFavorite(characterId: String): Result<Unit> = Result.success(Unit)
+
+  override suspend fun saveRating(characterId: String, score: Int): Result<Unit> =
+    Result.success(Unit)
+
+  override suspend fun saveFeedback(characterId: String, value: String): Result<Unit> =
+    Result.success(Unit)
+
+  override suspend fun recordSession(
+    modelVersion: String,
+    thresholdApplied: Double,
+    resultCount: Int,
+  ): Result<Unit> = Result.success(Unit)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class EngineClientUnitTest {
+  private val testDispatcher = StandardTestDispatcher()
+
+  @Before
+  fun setUp() {
+    Dispatchers.setMain(testDispatcher)
+  }
+
+  @After
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
   @Test
   fun normalizeBaseUrl_addsSchemeAndApiV1Prefix() {
     assertEquals(
@@ -40,16 +132,20 @@ class EngineClientUnitTest {
   }
 
   @Test
-  fun viewModel_updatesThemeDensityAnimationsAndWeights() {
-    val vm = EngineViewModel()
+  fun viewModel_updatesThemeDensityAnimationsWeightsAndPersists() = runTest {
+    val fakeRepo = FakeUserDataSource()
+    val vm = EngineViewModel(repository = fakeRepo, currentUserId = "u1")
     vm.setThemeMode(AppThemeMode.CYBERPUNK)
     vm.setDensity(AppDensity.COMPACT)
     vm.setAnimationsEnabled(false)
     vm.updateWeight("personality", 0.5f)
+    advanceUntilIdle()
+
     val state = vm.uiState.value
     assertEquals(AppThemeMode.CYBERPUNK, state.themeMode)
     assertEquals(AppDensity.COMPACT, state.density)
     assertFalse(state.animationsEnabled)
     assertEquals(0.5, state.weights.personality, 0.0001)
+    assertEquals(3, fakeRepo.savedPrefsCount)
   }
 }

@@ -68,7 +68,7 @@ fun DiscoverScreen(
   onTestConnection: () -> Unit,
   onRefresh: () -> Unit,
   onSelectCategory: (String) -> Unit,
-  onFavorite: (String) -> Unit,
+  onFavorite: (RecommendationItemDto) -> Unit,
   onFeedback: (String, String) -> Unit,
   onRate: (String, Int) -> Unit,
 ) {
@@ -152,8 +152,10 @@ fun DiscoverScreen(
       items(filtered, key = { it.characterId }) { item ->
         RecommendationCard(
           item = item,
+          savedRating = state.ratings[item.characterId],
+          savedFeedback = state.feedbackMap[item.characterId],
           animationsEnabled = state.animationsEnabled,
-          onFavorite = { onFavorite(item.characterId) },
+          onFavorite = { onFavorite(item) },
           onFeedback = { fb -> onFeedback(item.characterId, fb) },
           onRate = { score -> onRate(item.characterId, score) },
         )
@@ -167,6 +169,8 @@ fun DiscoverScreen(
 @Composable
 private fun RecommendationCard(
   item: RecommendationItemDto,
+  savedRating: Int?,
+  savedFeedback: String?,
   animationsEnabled: Boolean,
   onFavorite: () -> Unit,
   onFeedback: (String) -> Unit,
@@ -174,7 +178,7 @@ private fun RecommendationCard(
 ) {
   var showReasons by remember { mutableStateOf(false) }
   var showRatingDialog by remember { mutableStateOf(false) }
-  var pendingRating by remember { mutableFloatStateOf(8f) }
+  var pendingRating by remember(savedRating) { mutableFloatStateOf((savedRating ?: 8).toFloat()) }
 
   if (showRatingDialog) {
     AlertDialog(
@@ -253,6 +257,19 @@ private fun RecommendationCard(
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ScoreMeter("Compatibilité", item.compatibility, isPrimary = true, modifier = Modifier.weight(1f))
         ScoreMeter("Confiance", item.confidence, isPrimary = false, modifier = Modifier.weight(1f))
+      }
+
+      if (savedRating != null || savedFeedback != null) {
+        Text(
+          text =
+            buildString {
+              if (savedRating != null) append("Note enregistrée : $savedRating/10")
+              if (savedRating != null && savedFeedback != null) append(" • ")
+              if (savedFeedback != null) append("Avis : $savedFeedback")
+            },
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.primary,
+        )
       }
 
       if (animationsEnabled) {

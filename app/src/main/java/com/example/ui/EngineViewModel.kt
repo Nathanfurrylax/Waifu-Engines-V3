@@ -9,12 +9,17 @@ import com.example.data.HealthResponseDto
 import com.example.data.RatingRequestDto
 import com.example.data.RecommendationItemDto
 import com.example.data.SessionHistoryDto
+import com.example.data.WaifuUserDataSource
 import com.example.data.WeightPreferencesDto
+import com.example.data.WeightsMapDoc
 import com.example.ui.theme.AppDensity
 import com.example.ui.theme.AppThemeMode
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,8 +42,11 @@ data class EngineUiState(
   val recommendations: List<RecommendationItemDto> = emptyList(),
   val catalog: List<CharacterSummaryDto> = emptyList(),
   val favorites: List<CharacterSummaryDto> = emptyList(),
+  val ratings: Map<String, Int> = emptyMap(),
+  val feedbackMap: Map<String, String> = emptyMap(),
   val history: List<SessionHistoryDto> = emptyList(),
   val isLoadingData: Boolean = false,
+  val isSyncingCloud: Boolean = false,
   val statusMessage: String? = null,
   val weights: WeightPreferencesDto = WeightPreferencesDto(),
   val themeMode: AppThemeMode = AppThemeMode.DARK,
@@ -46,15 +54,132 @@ data class EngineUiState(
   val animationsEnabled: Boolean = true,
 )
 
-class EngineViewModel : ViewModel() {
+class EngineViewModel(
+  private val repository: WaifuUserDataSource,
+  private val currentUserId: String,
+) : ViewModel() {
   private val _uiState = MutableStateFlow(EngineUiState())
   val uiState: StateFlow<EngineUiState> = _uiState.asStateFlow()
 
+  private var hasUnsavedWeights = false
+  private var hasUnsavedServerUrl = false
+
+  init {
+    observeCloudState()
+  }
+
+  private fun observeCloudState() {
+    viewModelScope.launch {
+      repository
+        .observePreferences(currentUserId)
+        .catch { e -> handleStreamError(e, "préférences") }
+        .collect { prefs ->
+          if (prefs != null) {
+            val mode =
+              runCatching { AppThemeMode.valueOf(prefs.themeMode) }.getOrDefault(AppThemeMode.DARK)
+            val density =
+              runCatching { AppDensity.valueOf(prefs.density) }
+                .getOrDefault(AppDensity.COMFORTABLE)
+            _uiState.update { state ->
+              state.copy(
+                themeMode = mode,
+                density = density,
+                animationsEnabled = prefs.animationsEnabled,
+                serverUrl =
+                  if (hasUnsavedServerUrl) state.serverUrl
+                  else prefs.serverUrl.ifBlank { state.serverUrl },
+                weights = if (hasUnsavedWeights) state.weights else prefs.weights.toDto(),
+              )
+            }
+          }
+        }
+    }
+
+    viewModelScope.launch {
+      repository
+        .observeFavorites(currentUserId)
+        .catch { e -> handleStreamError(e, "favoris") }
+        .collect { docs ->
+          _uiState.update { it.copy(favorites = docs.map { d -> d.toSummaryDto() }) }
+        }
+    }
+
+    viewModelScope.launch {
+      repository
+        .observeRatings(currentUserId)
+        .catch { e -> handleStreamError(e, "notes") }
+        .collect { map -> _uiState.update { it.copy(ratings = map) } }
+    }
+
+    viewModelScope.launch {
+      repository
+        .observeFeedback(currentUserId)
+        .catch { e -> handleStreamError(e, "avis") }
+        .collect { map -> _uiState.update { it.copy(feedbackMap = map) } }
+    }
+
+    viewModelScope.launch {
+      repository
+        .observeHistory(currentUserId)
+        .catch { e -> handleStreamError(e, "historique") }
+        .collect { docs ->
+          _uiState.update { it.copy(history = docs.map { d -> d.toSessionDto() }) }
+        }
+    }
+  }
+
+  private fun handleStreamError(error: Throwable, section: String) {
+    if (error is CancellationException) throw error
+    val msg =
+      when {
+        error is FirebaseFirestoreException &&
+          error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+          "Accès Firestore refusé pour $section."
+        error is FirebaseFirestoreException &&
+          error.code == FirebaseFirestoreException.Code.UNAVAILABLE ->
+          "Cloud temporairement indisponible ($section)."
+        else -> "Synchronisation $section interrompue : ${error.localizedMessage ?: "erreur"}"
+      }
+    _uiState.update { it.copy(statusMessage = msg) }
+  }
+
+  private fun persistPreferencesToCloud() {
+    val state = _uiState.value
+    viewModelScope.launch {
+      _uiState.update { it.copy(isSyncingCloud = true) }
+      repository
+        .savePreferences(
+          themeMode = state.themeMode.name,
+          density = state.density.name,
+          animationsEnabled = state.animationsEnabled,
+          serverUrl = state.serverUrl,
+          weights = WeightsMapDoc.fromDto(state.weights),
+        )
+        .onFailure { err ->
+          _uiState.update {
+            it.copy(
+              statusMessage =
+                "Sync préférences impossible : ${err.localizedMessage ?: "hors ligne"}"
+            )
+          }
+        }
+      _uiState.update { it.copy(isSyncingCloud = false) }
+    }
+  }
+
   fun updateServerUrl(url: String) {
+    hasUnsavedServerUrl = true
     _uiState.update { it.copy(serverUrl = url) }
   }
 
+  fun saveServerUrl() {
+    hasUnsavedServerUrl = false
+    persistPreferencesToCloud()
+    _uiState.update { it.copy(statusMessage = "URL serveur enregistrée dans Firestore.") }
+  }
+
   fun updateJwtToken(token: String) {
+    // Kept strictly in memory — never persisted to Firestore.
     _uiState.update { it.copy(jwtToken = token) }
   }
 
@@ -68,17 +193,21 @@ class EngineViewModel : ViewModel() {
 
   fun setThemeMode(mode: AppThemeMode) {
     _uiState.update { it.copy(themeMode = mode) }
+    persistPreferencesToCloud()
   }
 
   fun setDensity(density: AppDensity) {
     _uiState.update { it.copy(density = density) }
+    persistPreferencesToCloud()
   }
 
   fun setAnimationsEnabled(enabled: Boolean) {
     _uiState.update { it.copy(animationsEnabled = enabled) }
+    persistPreferencesToCloud()
   }
 
   fun updateWeight(key: String, value: Float) {
+    hasUnsavedWeights = true
     val v = value.toDouble().coerceIn(0.0, 1.0)
     _uiState.update { state ->
       val w = state.weights
@@ -135,6 +264,13 @@ class EngineViewModel : ViewModel() {
         }
         .onSuccess { recs ->
           _uiState.update { it.copy(recommendations = recs, isLoadingData = false) }
+          val modelVersion = recs.firstOrNull()?.modelVersion?.ifBlank { "v1" } ?: "v1"
+          val minScore = recs.minOfOrNull { it.compatibility } ?: 0.0
+          repository.recordSession(
+            modelVersion = modelVersion,
+            thresholdApplied = minScore,
+            resultCount = recs.size,
+          )
         }
         .onFailure { err ->
           _uiState.update {
@@ -175,13 +311,31 @@ class EngineViewModel : ViewModel() {
       val api = EngineApiClientFactory.create(state.serverUrl, state.jwtToken)
       runCatching { api.listFavorites() to api.getHistory() }
         .onSuccess { (favs, hist) ->
-          _uiState.update { it.copy(favorites = favs, history = hist, isLoadingData = false) }
+          favs.forEach { fav ->
+            repository.saveFavorite(
+              characterId = fav.id,
+              slug = fav.slug,
+              name = fav.canonicalName,
+              universe = fav.universe,
+              archetype = fav.archetype,
+              description = fav.description,
+            )
+          }
+          _uiState.update {
+            it.copy(
+              favorites = if (it.favorites.isEmpty()) favs else it.favorites,
+              history = if (it.history.isEmpty()) hist else it.history,
+              isLoadingData = false,
+              statusMessage = "Synchronisé avec /api/v1/ et Firestore.",
+            )
+          }
         }
         .onFailure { err ->
           _uiState.update {
             it.copy(
               isLoadingData = false,
-              statusMessage = "Données privées indisponibles : ${err.localizedMessage ?: "JWT requis"}",
+              statusMessage =
+                "Backend /api/v1/ indisponible (vos données Firestore restent affichées) : ${err.localizedMessage ?: "hors ligne"}",
             )
           }
         }
@@ -191,65 +345,130 @@ class EngineViewModel : ViewModel() {
   fun sendFeedback(characterId: String, value: String) {
     val state = _uiState.value
     viewModelScope.launch {
-      runCatching {
+      val cloudResult = repository.saveFeedback(characterId, value)
+      val apiResult =
+        runCatching {
           EngineApiClientFactory.create(state.serverUrl, state.jwtToken)
             .sendFeedback(characterId, FeedbackRequestDto(value))
         }
-        .onSuccess { _uiState.update { it.copy(statusMessage = "Avis '$value' enregistré.") } }
-        .onFailure { err ->
-          _uiState.update {
-            it.copy(statusMessage = "Échec d'envoi de l'avis : ${err.localizedMessage ?: "hors ligne"}")
-          }
+      val message =
+        when {
+          cloudResult.isSuccess && apiResult.isSuccess ->
+            "Avis '$value' enregistré (Firestore + /api/v1/)."
+          cloudResult.isSuccess ->
+            "Avis '$value' sauvegardé dans Firestore (backend hors ligne)."
+          else ->
+            "Échec d'enregistrement de l'avis : ${cloudResult.exceptionOrNull()?.localizedMessage ?: "erreur"}"
         }
+      _uiState.update { it.copy(statusMessage = message) }
     }
   }
 
-  fun addFavorite(characterId: String) {
+  fun addFavorite(
+    characterId: String,
+    slug: String = characterId,
+    name: String = characterId,
+    universe: String? = null,
+    archetype: String? = null,
+    description: String? = null,
+  ) {
     val state = _uiState.value
     viewModelScope.launch {
-      runCatching {
+      val cloudResult =
+        repository.saveFavorite(
+          characterId = characterId,
+          slug = slug,
+          name = name,
+          universe = universe,
+          archetype = archetype,
+          description = description,
+        )
+      val apiResult =
+        runCatching {
           EngineApiClientFactory.create(state.serverUrl, state.jwtToken).addFavorite(characterId)
         }
-        .onSuccess { _uiState.update { it.copy(statusMessage = "Ajouté aux favoris.") } }
+      val message =
+        when {
+          cloudResult.isSuccess && apiResult.isSuccess ->
+            "Ajouté aux favoris (Firestore + /api/v1/)."
+          cloudResult.isSuccess ->
+            "Ajouté aux favoris Firestore (backend hors ligne)."
+          else ->
+            "Échec favori : ${cloudResult.exceptionOrNull()?.localizedMessage ?: "erreur"}"
+        }
+      _uiState.update { it.copy(statusMessage = message) }
+    }
+  }
+
+  fun removeFavorite(characterId: String) {
+    viewModelScope.launch {
+      repository
+        .removeFavorite(characterId)
+        .onSuccess {
+          _uiState.update { it.copy(statusMessage = "Retiré des favoris Firestore.") }
+        }
         .onFailure { err ->
           _uiState.update {
-            it.copy(statusMessage = "Échec favori : ${err.localizedMessage ?: "hors ligne"}")
+            it.copy(
+              statusMessage = "Échec suppression : ${err.localizedMessage ?: "erreur"}"
+            )
           }
         }
     }
   }
 
   fun rateCharacter(characterId: String, score: Int) {
+    val clamped = score.coerceIn(1, 10)
     val state = _uiState.value
     viewModelScope.launch {
-      runCatching {
+      val cloudResult = repository.saveRating(characterId, clamped)
+      val apiResult =
+        runCatching {
           EngineApiClientFactory.create(state.serverUrl, state.jwtToken)
-            .rateCharacter(characterId, RatingRequestDto(score.coerceIn(1, 10)))
+            .rateCharacter(characterId, RatingRequestDto(clamped))
         }
-        .onSuccess { _uiState.update { it.copy(statusMessage = "Note $score/10 enregistrée.") } }
-        .onFailure { err ->
-          _uiState.update {
-            it.copy(statusMessage = "Échec notation : ${err.localizedMessage ?: "hors ligne"}")
-          }
+      val message =
+        when {
+          cloudResult.isSuccess && apiResult.isSuccess ->
+            "Note $clamped/10 enregistrée (Firestore + /api/v1/)."
+          cloudResult.isSuccess ->
+            "Note $clamped/10 sauvegardée dans Firestore (backend hors ligne)."
+          else ->
+            "Échec notation : ${cloudResult.exceptionOrNull()?.localizedMessage ?: "erreur"}"
         }
+      _uiState.update { it.copy(statusMessage = message) }
     }
   }
 
   fun saveWeights() {
     val state = _uiState.value
     viewModelScope.launch {
-      runCatching {
+      val cloudResult =
+        repository.savePreferences(
+          themeMode = state.themeMode.name,
+          density = state.density.name,
+          animationsEnabled = state.animationsEnabled,
+          serverUrl = state.serverUrl,
+          weights = WeightsMapDoc.fromDto(state.weights),
+        )
+      if (cloudResult.isSuccess) {
+        hasUnsavedWeights = false
+        hasUnsavedServerUrl = false
+      }
+      val apiResult =
+        runCatching {
           EngineApiClientFactory.create(state.serverUrl, state.jwtToken).updateWeights(state.weights)
         }
-        .onSuccess { _uiState.update { it.copy(statusMessage = "Poids enregistrés sur /api/v1/.") } }
-        .onFailure { err ->
-          _uiState.update {
-            it.copy(
-              statusMessage =
-                "Sauvegarde serveur impossible (conservés localement) : ${err.localizedMessage ?: "hors ligne"}"
-            )
-          }
+      val message =
+        when {
+          cloudResult.isSuccess && apiResult.isSuccess ->
+            "Poids enregistrés (Firestore + /api/v1/)."
+          cloudResult.isSuccess ->
+            "Poids sauvegardés dans Firestore (backend /api/v1/ hors ligne)."
+          else ->
+            "Échec sauvegarde poids : ${cloudResult.exceptionOrNull()?.localizedMessage ?: "erreur"}"
         }
+      _uiState.update { it.copy(statusMessage = message) }
     }
   }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -47,7 +48,7 @@ fun CatalogScreen(
   state: EngineUiState,
   onQueryChange: (String) -> Unit,
   onSearch: () -> Unit,
-  onAddFavorite: (String) -> Unit,
+  onAddFavorite: (CharacterSummaryDto) -> Unit,
 ) {
   var selectedCharacter by remember { mutableStateOf<CharacterSummaryDto?>(null) }
 
@@ -93,7 +94,7 @@ fun CatalogScreen(
         }
       },
       confirmButton = {
-        Button(onClick = { onAddFavorite(charItem.id) }) { Text("Favori") }
+        Button(onClick = { onAddFavorite(charItem) }) { Text("Favori") }
       },
       dismissButton = {
         TextButton(onClick = { selectedCharacter = null }) { Text("Fermer") }
@@ -185,7 +186,7 @@ fun CatalogScreen(
               }
             }
             IconButton(
-              onClick = { onAddFavorite(charItem.id) },
+              onClick = { onAddFavorite(charItem) },
               modifier = Modifier.testTag("catalog_fav_${charItem.id}"),
             ) {
               Icon(Icons.Rounded.BookmarkBorder, contentDescription = "Ajouter aux favoris")
@@ -202,6 +203,7 @@ fun CatalogScreen(
 fun FavoritesScreen(
   state: EngineUiState,
   onLoad: () -> Unit,
+  onRemoveFavorite: (String) -> Unit,
 ) {
   LazyColumn(
     modifier = Modifier.fillMaxSize().padding(horizontal = state.density.cardPadding),
@@ -215,7 +217,7 @@ fun FavoritesScreen(
         fontWeight = FontWeight.Bold,
       )
       Text(
-        text = "Collection privée distincte des appréciations (isolée par RLS & JWT)",
+        text = "Collection privée synchronisée avec Firestore (isolée par compte Google)",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -225,10 +227,10 @@ fun FavoritesScreen(
       item {
         EmptyStateCard(
           icon = Icons.Rounded.BookmarkBorder,
-          title = "Aucun favori chargé",
+          title = "Aucun favori enregistré",
           description =
-            "Vos favoris sont privés et protégés par JWT Supabase. Renseignez votre jeton dans Profil puis chargez /api/v1/favorites.",
-          actionLabel = "Charger favoris & historique",
+            "Ajoutez des personnages depuis Découverte ou Catalogue pour les synchroniser dans Firestore, ou importez depuis /api/v1/favorites.",
+          actionLabel = "Synchroniser avec /api/v1/",
           onAction = onLoad,
           actionTestTag = "load_favorites_button",
         )
@@ -236,17 +238,28 @@ fun FavoritesScreen(
     } else {
       items(state.favorites, key = { it.id }) { fav ->
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().testTag("favorite_card_${fav.id}"),
           shape = RoundedCornerShape(16.dp),
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
-          Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = fav.canonicalName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-              text = fav.universe ?: "Univers inconnu",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(text = fav.canonicalName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+              Text(
+                text = listOfNotNull(fav.universe, fav.archetype).joinToString(" • ").ifBlank { "Univers inconnu" },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            IconButton(
+              onClick = { onRemoveFavorite(fav.id) },
+              modifier = Modifier.testTag("remove_fav_${fav.id}"),
+            ) {
+              Icon(Icons.Rounded.DeleteOutline, contentDescription = "Retirer des favoris")
+            }
           }
         }
       }

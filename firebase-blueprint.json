@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User-scoped UI preferences, backend server URL, and recommendation trait weights. Never stores secrets or raw JWT tokens.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
+        "themeMode": { "type": "string", "enum": ["AUTO", "DARK", "LIGHT", "COLORED", "CYBERPUNK", "NEON"] },
+        "density": { "type": "string", "enum": ["COMPACT", "COMFORTABLE", "SPACIOUS"] },
+        "animationsEnabled": { "type": "boolean" },
+        "serverUrl": { "type": "string", "maxLength": 300 },
+        "weights": {
+          "type": "object",
+          "properties": {
+            "personality": { "type": "number", "minimum": 0, "maximum": 1 },
+            "appearanceStyle": { "type": "number", "minimum": 0, "maximum": 1 },
+            "archetype": { "type": "number", "minimum": 0, "maximum": 1 },
+            "behavior": { "type": "number", "minimum": 0, "maximum": 1 },
+            "universeAtmosphere": { "type": "number", "minimum": 0, "maximum": 1 },
+            "narrativeRole": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "required": [
+            "personality",
+            "appearanceStyle",
+            "archetype",
+            "behavior",
+            "universeAtmosphere",
+            "narrativeRole"
+          ]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "themeMode", "density", "animationsEnabled", "serverUrl", "weights", "createdAt", "updatedAt"]
+    },
+    "FavoriteCharacter": {
+      "title": "FavoriteCharacter",
+      "description": "A character saved in the user's private favorites collection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "slug": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "universe": { "type": "string", "maxLength": 160 },
+        "archetype": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "slug", "name", "createdAt", "updatedAt"]
+    },
+    "UserRating": {
+      "title": "UserRating",
+      "description": "A 1-to-10 numeric rating assigned by the user to a character.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "score": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "score", "createdAt", "updatedAt"]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "Explicit qualitative feedback for a character.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "value": { "type": "string", "enum": ["like", "neutral", "dislike", "not_interested"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "value", "createdAt", "updatedAt"]
+    },
+    "RecommendationHistory": {
+      "title": "RecommendationHistory",
+      "description": "Append-only record of a recommendation session fetched by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "modelVersion": { "type": "string", "maxLength": 64 },
+        "thresholdApplied": { "type": "number", "minimum": 0, "maximum": 100 },
+        "resultCount": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "modelVersion", "thresholdApplied", "resultCount", "createdAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Private user settings and recommendation weights."
+    },
+    "/users/{userId}/favorites/{characterId}": {
+      "schema": { "$ref": "#/entities/FavoriteCharacter" },
+      "description": "Private favorite characters list."
+    },
+    "/users/{userId}/ratings/{characterId}": {
+      "schema": { "$ref": "#/entities/UserRating" },
+      "description": "Private 1-10 ratings keyed by character ID."
+    },
+    "/users/{userId}/feedback/{characterId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "Private like/neutral/dislike/not_interested feedback keyed by character ID."
+    },
+    "/users/{userId}/history/{sessionId}": {
+      "schema": { "$ref": "#/entities/RecommendationHistory" },
+      "description": "Private append-only history of recommendation sessions."
+    }
+  }
+}

@@ -7,4 +7,7 @@
     <string name="estimation_badge">Estimation — pas une probabilité calibrée</string>
     <string name="test_connection">Tester /api/v1/health</string>
     <string name="refresh_recs">Actualiser les suggestions</string>
+    <string name="sign_in_google">Continuer avec Google</string>
+    <string name="sign_out">Se déconnecter</string>
+    <string name="firestore_synced">Synchronisé avec Firestore</string>
 </resources>

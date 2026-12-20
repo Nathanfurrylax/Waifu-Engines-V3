@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,13 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ManageSearch
+import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -34,22 +35,36 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.WaifuFirestoreRepository
 import com.example.ui.EngineViewModel
+import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.signOutUser
 import com.example.ui.screens.CatalogScreen
 import com.example.ui.screens.DiscoverScreen
 import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.WaifuEngineTheme
-import androidx.compose.foundation.layout.BoxWithConstraints
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 
 private enum class AppDestination(
   val label: String,
@@ -58,21 +73,68 @@ private enum class AppDestination(
   val tag: String,
 ) {
   DISCOVER("Découverte", Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_discover"),
-  CATALOG("Catalogue", Icons.Rounded.ManageSearch, Icons.Outlined.ManageSearch, "nav_catalog"),
+  CATALOG("Catalogue", Icons.AutoMirrored.Rounded.ManageSearch, Icons.AutoMirrored.Outlined.ManageSearch, "nav_catalog"),
   FAVORITES("Favoris", Icons.Rounded.Bookmark, Icons.Outlined.BookmarkBorder, "nav_favorites"),
   PROFILE("Profil", Icons.Rounded.Tune, Icons.Outlined.Tune, "nav_profile"),
+}
+
+private fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
+  val listener = FirebaseAuth.AuthStateListener { auth -> trySend(auth.currentUser) }
+  addAuthStateListener(listener)
+  awaitClose { removeAuthStateListener(listener) }
 }
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    setContent { WaifuEngineApp() }
+    setContent { WaifuEngineRoot() }
   }
 }
 
 @Composable
-private fun WaifuEngineApp(vm: EngineViewModel = viewModel()) {
+private fun WaifuEngineRoot() {
+  val auth = remember { FirebaseAuth.getInstance() }
+  val currentUser by remember(auth) { auth.authStateFlow() }
+    .collectAsStateWithLifecycle(initialValue = auth.currentUser)
+
+  val user = currentUser
+  if (user == null) {
+    WaifuEngineTheme(mode = AppThemeMode.DARK) {
+      AuthScreen()
+    }
+  } else {
+    key(user.uid) {
+      WaifuEngineApp(
+        uid = user.uid,
+        userDisplayName = user.displayName,
+        userEmail = user.email,
+      )
+    }
+  }
+}
+
+@Composable
+private fun WaifuEngineApp(
+  uid: String,
+  userDisplayName: String?,
+  userEmail: String?,
+) {
+  val context = LocalContext.current
+  val appContext = context.applicationContext
+  val scope = rememberCoroutineScope()
+  val vm: EngineViewModel =
+    viewModel(
+      key = uid,
+      factory =
+        viewModelFactory {
+          initializer {
+            val repo = WaifuFirestoreRepository(appContext)
+            EngineViewModel(repository = repo, currentUserId = uid)
+          }
+        },
+    )
+
   val state by vm.uiState.collectAsStateWithLifecycle()
   var currentDest by remember { mutableStateOf(AppDestination.DISCOVER) }
   val snackbarHostState = remember { SnackbarHostState() }
@@ -145,7 +207,16 @@ private fun WaifuEngineApp(vm: EngineViewModel = viewModel()) {
                   onTestConnection = vm::checkHealth,
                   onRefresh = vm::refreshRecommendations,
                   onSelectCategory = vm::setCategoryFilter,
-                  onFavorite = vm::addFavorite,
+                  onFavorite = { rec ->
+                    vm.addFavorite(
+                      characterId = rec.characterId,
+                      slug = rec.slug,
+                      name = rec.name.ifBlank { rec.slug },
+                      universe = rec.universe,
+                      archetype = rec.archetype,
+                      description = rec.description,
+                    )
+                  },
                   onFeedback = vm::sendFeedback,
                   onRate = vm::rateCharacter,
                 )
@@ -154,14 +225,31 @@ private fun WaifuEngineApp(vm: EngineViewModel = viewModel()) {
                   state = state,
                   onQueryChange = vm::setCatalogQuery,
                   onSearch = vm::searchCatalog,
-                  onAddFavorite = vm::addFavorite,
+                  onAddFavorite = { ch ->
+                    vm.addFavorite(
+                      characterId = ch.id,
+                      slug = ch.slug,
+                      name = ch.canonicalName,
+                      universe = ch.universe,
+                      archetype = ch.archetype,
+                      description = ch.description,
+                    )
+                  },
                 )
               AppDestination.FAVORITES ->
-                FavoritesScreen(state = state, onLoad = vm::loadFavoritesAndHistory)
+                FavoritesScreen(
+                  state = state,
+                  onLoad = vm::loadFavoritesAndHistory,
+                  onRemoveFavorite = vm::removeFavorite,
+                )
               AppDestination.PROFILE ->
                 ProfileScreen(
                   state = state,
+                  userDisplayName = userDisplayName,
+                  userEmail = userEmail,
+                  onSignOut = { scope.launch { signOutUser(context) } },
                   onServerUrlChange = vm::updateServerUrl,
+                  onSaveServerUrl = vm::saveServerUrl,
                   onJwtChange = vm::updateJwtToken,
                   onTestHealth = vm::checkHealth,
                   onWeightChange = vm::updateWeight,

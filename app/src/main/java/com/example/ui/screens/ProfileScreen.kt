@@ -12,11 +12,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -36,7 +42,11 @@ import com.example.ui.theme.AppThemeMode
 @Composable
 fun ProfileScreen(
   state: EngineUiState,
+  userDisplayName: String?,
+  userEmail: String?,
+  onSignOut: () -> Unit,
   onServerUrlChange: (String) -> Unit,
+  onSaveServerUrl: () -> Unit,
   onJwtChange: (String) -> Unit,
   onTestHealth: () -> Unit,
   onWeightChange: (String, Float) -> Unit,
@@ -57,10 +67,62 @@ fun ProfileScreen(
         fontWeight = FontWeight.Bold,
       )
       Text(
-        text = "Connexion API commune, pondérations et personnalisation visuelle",
+        text = "Compte Google, synchronisation Firestore, API commune et thèmes",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+    }
+
+    item {
+      Card(
+        modifier = Modifier.fillMaxWidth().testTag("account_card"),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+      ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.AccountCircle,
+              contentDescription = "Compte Google",
+              tint = MaterialTheme.colorScheme.primary,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = userDisplayName?.takeIf { it.isNotBlank() } ?: "Compte Google connecté",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+              )
+              if (!userEmail.isNullOrBlank()) {
+                Text(
+                  text = userEmail,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+            Icon(
+              imageVector = Icons.Rounded.CloudDone,
+              contentDescription = "Synchronisé avec Firestore",
+              tint = MaterialTheme.colorScheme.tertiary,
+            )
+          }
+          OutlinedButton(
+            onClick = onSignOut,
+            modifier = Modifier.fillMaxWidth().testTag("sign_out_button"),
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.Logout,
+              contentDescription = null,
+            )
+            Spacer(Modifier.padding(horizontal = 4.dp))
+            Text("Se déconnecter")
+          }
+        }
+      }
     }
 
     item { ConnectionBanner(status = state.connectionStatus, onTestConnection = onTestHealth) }
@@ -80,16 +142,22 @@ fun ProfileScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("server_url_input"),
           )
+          OutlinedButton(
+            onClick = onSaveServerUrl,
+            modifier = Modifier.fillMaxWidth().testTag("save_server_url_button"),
+          ) {
+            Text("Sauvegarder l'URL dans Firestore")
+          }
           OutlinedTextField(
             value = state.jwtToken,
             onValueChange = onJwtChange,
-            label = { Text("Jeton JWT Supabase (optionnel pour /health)") },
+            label = { Text("Jeton JWT Supabase (en mémoire uniquement)") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth().testTag("jwt_input"),
           )
           Text(
-            text = "Sécurité : aucune clé service_role ne doit jamais être saisie dans l'application Android.",
+            text = "Sécurité : aucune clé service_role ni aucun jeton JWT brut n'est jamais écrit dans Firestore.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
