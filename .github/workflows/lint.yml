@@ -1,0 +1,24 @@
+name: Lint & Qualité
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installer les outils qualité
+        run: python -m pip install --upgrade pip && pip install ruff mypy
+      - name: Vérification Ruff
+        run: ruff check recommendation_engine providers backend/app scripts
+      - name: Vérification formatage Ruff
+        run: ruff format --check recommendation_engine providers backend/app scripts
+      - name: Vérification statique MyPy
+        run: mypy recommendation_engine providers backend/app

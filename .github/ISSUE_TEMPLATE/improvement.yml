@@ -1,0 +1,35 @@
+name: Proposition d'amélioration
+description: Suggérer une amélioration sur une fonctionnalité existante
+title: "[Amélioration]: "
+labels: ["improvement"]
+body:
+  - type: input
+    id: feature
+    attributes:
+      label: Fonctionnalité concernée
+    validations:
+      required: true
+  - type: textarea
+    id: current_issue
+    attributes:
+      label: Problème actuel
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Amélioration proposée
+    validations:
+      required: true
+  - type: textarea
+    id: benefits
+    attributes:
+      label: Bénéfices
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risques éventuels
+    validations:
+      required: true

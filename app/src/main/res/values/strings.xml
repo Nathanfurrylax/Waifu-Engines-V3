@@ -1,3 +1,10 @@
 <resources>
-    <string name="app_name">My Application</string>
+    <string name="app_name">Waifu Engine</string>
+    <string name="nav_discover">Découverte</string>
+    <string name="nav_catalog">Catalogue</string>
+    <string name="nav_favorites">Favoris</string>
+    <string name="nav_profile">Profil</string>
+    <string name="estimation_badge">Estimation — pas une probabilité calibrée</string>
+    <string name="test_connection">Tester /api/v1/health</string>
+    <string name="refresh_recs">Actualiser les suggestions</string>
 </resources>

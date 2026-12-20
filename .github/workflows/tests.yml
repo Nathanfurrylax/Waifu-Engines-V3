@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installer les dépendances de développement
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Tests unitaires du moteur et des providers
+        run: |
+          python -m unittest discover -s recommendation_engine/tests -v
+          python -m unittest discover -s providers/tests -v
+      - name: Rapport de couverture pytest
+        run: pytest recommendation_engine/tests providers/tests --cov=recommendation_engine --cov=providers --cov-report=xml
+      - name: Déposer le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml

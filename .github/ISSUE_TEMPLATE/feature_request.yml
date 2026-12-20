@@ -1,0 +1,48 @@
+name: Demande de fonctionnalité
+description: Proposer une nouvelle fonctionnalité pour le moteur, l'API ou les clients
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: feature_name
+    attributes:
+      label: Nom de la fonctionnalité
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problème rencontré
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution proposée
+    validations:
+      required: true
+  - type: textarea
+    id: usefulness
+    attributes:
+      label: Utilité
+    validations:
+      required: true
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Fonctionnement attendu
+    validations:
+      required: true
+  - type: input
+    id: modules
+    attributes:
+      label: Modules concernés
+      placeholder: recommendation_engine, backend, providers, database, app, discord_bot...
+    validations:
+      required: true
+  - type: textarea
+    id: use_cases
+    attributes:
+      label: Cas d'utilisation
+    validations:
+      required: true

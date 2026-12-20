@@ -1,0 +1,29 @@
+name: Question technique
+description: Poser une question technique ou fonctionnelle
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: input
+    id: subject
+    attributes:
+      label: Sujet
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexte
+    validations:
+      required: true
+  - type: textarea
+    id: docs_checked
+    attributes:
+      label: Documentation déjà consultée
+    validations:
+      required: true

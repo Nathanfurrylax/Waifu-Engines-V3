@@ -1,0 +1,5 @@
+# Remplacez @maintainers par les identifiants GitHub réels lors de la publication.
+* @maintainers
+/database/policies/ @maintainers
+/backend/app/core/security.py @maintainers
+/recommendation_engine/ @maintainers

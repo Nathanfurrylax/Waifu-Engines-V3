@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Waifu Engine",
+  "description": "Client Android natif et fondations backend/moteur du Waifu Recommendation Engine (/api/v1/).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

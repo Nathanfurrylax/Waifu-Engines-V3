@@ -1,0 +1,40 @@
+name: Documentation
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "docs/**"
+      - "*.md"
+
+jobs:
+  check-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier la présence de la documentation obligatoire
+        run: |
+          for file in README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md LICENSE \
+            docs/ARCHITECTURE.md docs/API.md docs/DATABASE.md docs/ALGORITHM.md \
+            docs/DEVELOPMENT.md docs/DEPLOYMENT.md docs/TESTING.md docs/ROADMAP.md; do
+            test -s "$file" || (echo "Fichier manquant ou vide : $file" && exit 1)
+          done
+      - name: Vérifier les liens relatifs Markdown
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(".")
+          broken = []
+          link_re = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)")
+          for md in list(root.glob("*.md")) + list((root / "docs").rglob("*.md")):
+              text = md.read_text(encoding="utf-8")
+              for target in link_re.findall(text):
+                  if target.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  if not (md.parent / target).resolve().exists():
+                      broken.append(f"{md}: {target}")
+          if broken:
+              print("Liens cassés détectés :\n" + "\n".join(broken))
+              sys.exit(1)
+          print("Tous les liens Markdown relatifs sont valides.")
+          PY

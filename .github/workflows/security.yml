@@ -1,0 +1,28 @@
+name: Sécurité
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installer outils d'audit
+        run: python -m pip install --upgrade pip && pip install pip-audit bandit
+      - name: Audit des dépendances vulnérables
+        run: pip-audit
+      - name: Analyse statique de sécurité (Bandit)
+        run: bandit -r recommendation_engine providers backend/app -ll
+      - name: Recherche de secrets accidentels
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

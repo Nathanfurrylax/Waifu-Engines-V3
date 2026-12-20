@@ -1,0 +1,36 @@
+name: Problème concernant les données
+description: Signaler une fiche personnage erronée, incomplète ou contradictoire
+title: "[Données]: "
+labels: ["data"]
+body:
+  - type: input
+    id: character
+    attributes:
+      label: Personnage concerné
+      placeholder: Nom et/ou identifiant (slug ou UUID)
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source des données
+    validations:
+      required: true
+  - type: textarea
+    id: wrong_info
+    attributes:
+      label: Information erronée
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_fix
+    attributes:
+      label: Correction proposée
+    validations:
+      required: true
+  - type: textarea
+    id: justification
+    attributes:
+      label: Justificatif (facultatif)
+    validations:
+      required: false
