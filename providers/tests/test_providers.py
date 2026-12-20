@@ -159,7 +159,7 @@ class TestProviders(unittest.TestCase):
         self.assertEqual(unique[0]["description"], "Desc")
 
     def test_cache_and_rate_limiter(self) -> None:
-        cache = TTLCache(ttl_seconds=10.0)
+        cache: TTLCache[str] = TTLCache(ttl_seconds=10.0)
         cache.set("k", "v")
         self.assertEqual(cache.get("k"), "v")
 

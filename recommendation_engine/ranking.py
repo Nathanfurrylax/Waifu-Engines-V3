@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional
-
 from recommendation_engine.types import DEFAULT_SCORE_COEFFS, ScoreBreakdown
 
 
@@ -12,7 +10,7 @@ def compute_compatibility(
     embedding_sim: float,
     preference_score: float,
     discovery_score: float,
-    coeffs: Optional[Dict[str, float]] = None,
+    coeffs: dict[str, float] | None = None,
 ) -> tuple[float, ScoreBreakdown]:
     active = coeffs or DEFAULT_SCORE_COEFFS
     total = sum(active.get(k, 0.0) for k in ("C", "E", "P", "D")) or 1.0

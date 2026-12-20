@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, List, Tuple
+from collections.abc import Iterable
 
 
-def deduplicate_normalized(records: Iterable[dict]) -> Tuple[List[dict], int]:
+def deduplicate_normalized(records: Iterable[dict]) -> tuple[list[dict], int]:
     """Fusionne les entrées ayant le même (nom normalisé, univers) sans perdre la provenance."""
-    index: Dict[Tuple[str, str], dict] = {}
+    index: dict[tuple[str, str], dict] = {}
     duplicates = 0
     for rec in records:
         key = (
@@ -22,7 +22,9 @@ def deduplicate_normalized(records: Iterable[dict]) -> Tuple[List[dict], int]:
             duplicates += 1
             existing = index[key]
             existing["sources"].append(rec["provenance"])
-            existing["alt_names"] = sorted(set(existing["alt_names"]) | set(rec.get("alt_names", [])))
+            existing["alt_names"] = sorted(
+                set(existing["alt_names"]) | set(rec.get("alt_names", []))
+            )
             if not existing.get("description") and rec.get("description"):
                 existing["description"] = rec["description"]
     return list(index.values()), duplicates

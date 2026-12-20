@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Sequence, Set
+from collections.abc import Sequence
 
 from recommendation_engine.types import RecommendationCategory, RecommendationItem
 
 
-def precision_at_k(recommended_ids: Sequence[str], relevant_ids: Set[str], k: int) -> float:
+def precision_at_k(recommended_ids: Sequence[str], relevant_ids: set[str], k: int) -> float:
     if k <= 0:
         return 0.0
     top = recommended_ids[:k]
@@ -17,14 +17,14 @@ def precision_at_k(recommended_ids: Sequence[str], relevant_ids: Set[str], k: in
     return sum(1 for cid in top if cid in relevant_ids) / len(top)
 
 
-def recall_at_k(recommended_ids: Sequence[str], relevant_ids: Set[str], k: int) -> float:
+def recall_at_k(recommended_ids: Sequence[str], relevant_ids: set[str], k: int) -> float:
     if not relevant_ids or k <= 0:
         return 0.0
     top = recommended_ids[:k]
     return sum(1 for cid in top if cid in relevant_ids) / len(relevant_ids)
 
 
-def ndcg_at_k(recommended_ids: Sequence[str], relevant_ids: Set[str], k: int) -> float:
+def ndcg_at_k(recommended_ids: Sequence[str], relevant_ids: set[str], k: int) -> float:
     if not relevant_ids or k <= 0:
         return 0.0
     dcg = 0.0
@@ -38,23 +38,19 @@ def ndcg_at_k(recommended_ids: Sequence[str], relevant_ids: Set[str], k: int) ->
 
 def evaluate_batch_by_category(
     items: Sequence[RecommendationItem],
-    relevant_ids: Set[str],
-    evaluated_ids: Set[str],
+    relevant_ids: set[str],
+    evaluated_ids: set[str],
     catalog_size: int,
     k: int = 10,
-) -> Dict[str, Dict[str, float]]:
-    grouped: Dict[str, List[RecommendationItem]] = {
-        cat.value: [] for cat in RecommendationCategory
-    }
+) -> dict[str, dict[str, float]]:
+    grouped: dict[str, list[RecommendationItem]] = {cat.value: [] for cat in RecommendationCategory}
     for item in items:
         grouped.setdefault(item.category.value, []).append(item)
 
-    report: Dict[str, Dict[str, float]] = {}
+    report: dict[str, dict[str, float]] = {}
     for cat_key, cat_items in grouped.items():
         ids = [it.character_id for it in cat_items]
-        feedback_rate = (
-            sum(1 for cid in ids if cid in evaluated_ids) / len(ids) if ids else 0.0
-        )
+        feedback_rate = sum(1 for cid in ids if cid in evaluated_ids) / len(ids) if ids else 0.0
         coverage = (len(set(ids)) / catalog_size) if catalog_size > 0 else 0.0
         report[cat_key] = {
             "count": float(len(ids)),

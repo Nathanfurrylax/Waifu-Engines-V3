@@ -21,4 +21,4 @@ jobs:
       - name: Vérification formatage Ruff
         run: ruff format --check recommendation_engine providers backend/app scripts
       - name: Vérification statique MyPy
-        run: mypy recommendation_engine providers backend/app
+        run: mypy --explicit-package-bases recommendation_engine providers backend/app

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
-
 from pydantic import BaseModel, Field
 
 
@@ -46,11 +44,11 @@ class RecommendationItemDTO(BaseModel):
     confidence: float = Field(ge=0.0, le=100.0)
     is_estimated: bool = True
     category: str
-    reasons: List[RecommendationReasonDTO]
-    unknown_traits_ignored: List[str] = Field(default_factory=list)
+    reasons: list[RecommendationReasonDTO]
+    unknown_traits_ignored: list[str] = Field(default_factory=list)
     model_version: str
     embedding_version: str
-    cluster_index: Optional[int] = None
+    cluster_index: int | None = None
 
 
 class ReportPayload(BaseModel):

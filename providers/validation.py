@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import List, Tuple
 
 from providers.base import ProviderCharacterDTO
 
@@ -15,8 +14,8 @@ def slugify(text: str) -> str:
     return _SLUG_CLEAN.sub("-", lowered).strip("-") or "character"
 
 
-def validate_character_dto(dto: ProviderCharacterDTO) -> Tuple[bool, List[str]]:
-    errors: List[str] = []
+def validate_character_dto(dto: ProviderCharacterDTO) -> tuple[bool, list[str]]:
+    errors: list[str] = []
     if not dto.provider_code.strip():
         errors.append("provider_code manquant")
     if not dto.external_id.strip():

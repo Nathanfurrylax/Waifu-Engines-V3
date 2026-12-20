@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import quote_plus
 
 from providers.adapters.http_utils import http_get_json
@@ -13,10 +14,10 @@ from providers.rate_limiter import SlidingWindowRateLimiter
 
 JIKAN_BASE_URL = "https://api.jikan.moe/v4"
 
-GetJsonFn = Callable[[str], Dict[str, Any]]
+GetJsonFn = Callable[[str], dict[str, Any]]
 
 
-def _parse_jikan_character(item: Dict[str, Any]) -> ProviderCharacterDTO:
+def _parse_jikan_character(item: dict[str, Any]) -> ProviderCharacterDTO:
     ext_id = str(item.get("mal_id", "")).strip()
     name = str(item.get("name") or "").strip() or f"MAL #{ext_id}"
     alt_names = [str(n).strip() for n in (item.get("nicknames") or []) if str(n).strip()]
@@ -28,14 +29,14 @@ def _parse_jikan_character(item: Dict[str, Any]) -> ProviderCharacterDTO:
     image_url = jpg.get("image_url") or webp.get("image_url")
 
     anime_list = item.get("anime") or []
-    universe: Optional[str] = None
+    universe: str | None = None
     if anime_list:
         first_anime = (anime_list[0] or {}).get("anime") or {}
         raw_title = first_anime.get("title")
         if raw_title:
             universe = str(raw_title).strip()
 
-    traits: List[Dict[str, Any]] = []
+    traits: list[dict[str, Any]] = []
     if universe:
         traits.append(
             {
@@ -67,7 +68,7 @@ class JikanCharacterProvider(CharacterProvider):
 
     def __init__(
         self,
-        get_json: Optional[GetJsonFn] = None,
+        get_json: GetJsonFn | None = None,
         cache_ttl_seconds: float = 900.0,
         rate_limit_rpm: int = 50,
     ) -> None:
@@ -81,10 +82,10 @@ class JikanCharacterProvider(CharacterProvider):
             rate_limit_rpm=rate_limit_rpm,
         )
         self._get_json = get_json or (lambda url: http_get_json(url))
-        self._cache = TTLCache(ttl_seconds=cache_ttl_seconds)
+        self._cache: TTLCache[dict[str, Any]] = TTLCache(ttl_seconds=cache_ttl_seconds)
         self._limiter = SlidingWindowRateLimiter(max_requests=rate_limit_rpm, window_seconds=60.0)
 
-    async def _fetch(self, path: str) -> Dict[str, Any]:
+    async def _fetch(self, path: str) -> dict[str, Any]:
         cached = self._cache.get(path)
         if cached is not None:
             return cached
@@ -95,18 +96,16 @@ class JikanCharacterProvider(CharacterProvider):
         self._cache.set(path, data)
         return data
 
-    async def search(self, query: str) -> List[ProviderCharacterDTO]:
+    async def search(self, query: str) -> list[ProviderCharacterDTO]:
         needle = query.strip()
         if not needle:
             return await self.get_characters(page=1)
         encoded = quote_plus(needle)
-        data = await self._fetch(
-            f"/characters?q={encoded}&limit=20&order_by=favorites&sort=desc"
-        )
+        data = await self._fetch(f"/characters?q={encoded}&limit=20&order_by=favorites&sort=desc")
         items = data.get("data") or []
         return [_parse_jikan_character(item) for item in items if item.get("mal_id") is not None]
 
-    async def get_character(self, external_id: str) -> Optional[ProviderCharacterDTO]:
+    async def get_character(self, external_id: str) -> ProviderCharacterDTO | None:
         clean_id = external_id.strip()
         if not clean_id.isdigit():
             return None
@@ -114,7 +113,7 @@ class JikanCharacterProvider(CharacterProvider):
         item = data.get("data")
         return _parse_jikan_character(item) if isinstance(item, dict) else None
 
-    async def get_characters(self, page: int = 1) -> List[ProviderCharacterDTO]:
+    async def get_characters(self, page: int = 1) -> list[ProviderCharacterDTO]:
         safe_page = max(1, page)
         data = await self._fetch(f"/top/characters?page={safe_page}&limit=20")
         items = data.get("data") or []

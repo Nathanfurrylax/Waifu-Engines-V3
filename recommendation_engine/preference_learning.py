@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
-
 from recommendation_engine.clustering import build_preference_clusters
 from recommendation_engine.feature_extraction import ExtractedFeatures, normalize_weights
 from recommendation_engine.types import (
@@ -49,12 +47,12 @@ def _maturity_level(interaction_count: int) -> int:
 
 
 def _merge_weighted(
-    items: List[Tuple[ExtractedFeatures, float]],
-) -> Dict[str, Dict[str, float]]:
+    items: list[tuple[ExtractedFeatures, float]],
+) -> dict[str, dict[str, float]]:
     if not items:
         return {}
-    accum: Dict[str, Dict[str, float]] = {}
-    totals: Dict[str, float] = {}
+    accum: dict[str, dict[str, float]] = {}
+    totals: dict[str, float] = {}
     for feat, weight in items:
         w = abs(weight)
         for group, traits in feat.group_vectors.items():
@@ -70,12 +68,12 @@ def _merge_weighted(
 
 def build_user_profile(
     state: UserInteractionState,
-    feature_map: Dict[str, ExtractedFeatures],
+    feature_map: dict[str, ExtractedFeatures],
 ) -> UserProfile:
     """Reconstruit le profil à partir de l'état courant unique sans comptage multiple."""
     touched_ids = set(state.favorites) | set(state.ratings.keys()) | set(state.feedback.keys())
-    positives: List[Tuple[str, ExtractedFeatures, float]] = []
-    negatives: List[Tuple[ExtractedFeatures, float]] = []
+    positives: list[tuple[str, ExtractedFeatures, float]] = []
+    negatives: list[tuple[ExtractedFeatures, float]] = []
     interaction_count = 0
 
     for char_id in sorted(touched_ids):

@@ -27,7 +27,9 @@ def main() -> int:
         return 1
 
     env_exists = pathlib.Path(".env").exists()
-    print(f"Fichier .env local : {'présent' if env_exists else 'absent (copiez .env.example vers .env)'}")
+    print(
+        f"Fichier .env local : {'présent' if env_exists else 'absent (copiez .env.example vers .env)'}"
+    )
     print("Diagnostic local réussi.")
     return 0
 

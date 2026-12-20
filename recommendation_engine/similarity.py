@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional
 
 from recommendation_engine.feature_extraction import ExtractedFeatures, normalize_weights
 from recommendation_engine.types import DEFAULT_GROUP_WEIGHTS
@@ -14,11 +13,11 @@ from recommendation_engine.types import DEFAULT_GROUP_WEIGHTS
 class SimilarityResult:
     score: float  # [0, 1]
     coverage: float  # part de poids effectivement comparable [0, 1]
-    group_scores: Dict[str, float]
-    ignored_groups: List[str]
+    group_scores: dict[str, float]
+    ignored_groups: list[str]
 
 
-def cosine_similarity_dict(vec_a: Dict[str, float], vec_b: Dict[str, float]) -> float:
+def cosine_similarity_dict(vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
     if not vec_a or not vec_b:
         return 0.0
     dot = sum(val * vec_b.get(k, 0.0) for k, val in vec_a.items())
@@ -29,7 +28,7 @@ def cosine_similarity_dict(vec_a: Dict[str, float], vec_b: Dict[str, float]) -> 
     return max(0.0, min(1.0, dot / (norm_a * norm_b)))
 
 
-def weighted_jaccard_similarity(vec_a: Dict[str, float], vec_b: Dict[str, float]) -> float:
+def weighted_jaccard_similarity(vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
     keys = set(vec_a.keys()) | set(vec_b.keys())
     if not keys:
         return 0.0
@@ -43,14 +42,14 @@ def weighted_jaccard_similarity(vec_a: Dict[str, float], vec_b: Dict[str, float]
 def compare_features(
     features_a: ExtractedFeatures,
     features_b: ExtractedFeatures,
-    group_weights: Optional[Dict[str, float]] = None,
+    group_weights: dict[str, float] | None = None,
 ) -> SimilarityResult:
     """Compare deux fiches en ignorant strictement tout groupe absent ou inconnu d'un côté."""
     weights = normalize_weights(group_weights or DEFAULT_GROUP_WEIGHTS)
     weighted_sum = 0.0
     comparable_weight = 0.0
-    group_scores: Dict[str, float] = {}
-    ignored_groups: List[str] = []
+    group_scores: dict[str, float] = {}
+    ignored_groups: list[str] = []
 
     for group, weight in weights.items():
         if weight <= 0.0:
@@ -77,9 +76,9 @@ def compare_features(
 
 
 def compare_vector_dicts(
-    group_vectors_a: Dict[str, Dict[str, float]],
-    group_vectors_b: Dict[str, Dict[str, float]],
-    group_weights: Optional[Dict[str, float]] = None,
+    group_vectors_a: dict[str, dict[str, float]],
+    group_vectors_b: dict[str, dict[str, float]],
+    group_weights: dict[str, float] | None = None,
 ) -> SimilarityResult:
     """Variante directe utilisée pour comparer un profil appris à une fiche candidate."""
     fake_a = ExtractedFeatures("a", group_vectors_a, set(group_vectors_a.keys()), [], [], 1.0, 1.0)

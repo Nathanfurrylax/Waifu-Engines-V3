@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from providers.adapters.http_utils import http_get_json, http_post_json
 from providers.base import CharacterProvider, ProviderCharacterDTO, ProviderMetadata
@@ -34,12 +35,12 @@ ALLOWED_SFW_CATEGORIES = frozenset(
     }
 )
 
-GetJsonFn = Callable[[str], Dict[str, Any]]
-PostJsonFn = Callable[[str, Dict[str, Any]], Dict[str, Any]]
+GetJsonFn = Callable[[str], dict[str, Any]]
+PostJsonFn = Callable[[str, dict[str, Any]], dict[str, Any]]
 
 
 def _url_to_id(category: str, url: str) -> str:
-    digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha1(url.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
     return f"{category}_{digest}"
 
 
@@ -48,8 +49,8 @@ class WaifuPicsProvider(CharacterProvider):
 
     def __init__(
         self,
-        get_json: Optional[GetJsonFn] = None,
-        post_json: Optional[PostJsonFn] = None,
+        get_json: GetJsonFn | None = None,
+        post_json: PostJsonFn | None = None,
         default_category: str = "waifu",
         cache_ttl_seconds: float = 120.0,
         rate_limit_rpm: int = 30,
@@ -67,7 +68,7 @@ class WaifuPicsProvider(CharacterProvider):
         )
         self._get_json = get_json or (lambda url: http_get_json(url))
         self._post_json = post_json or (lambda url, body: http_post_json(url, body))
-        self._cache = TTLCache(ttl_seconds=cache_ttl_seconds)
+        self._cache: TTLCache[list[ProviderCharacterDTO]] = TTLCache(ttl_seconds=cache_ttl_seconds)
         self._limiter = SlidingWindowRateLimiter(max_requests=rate_limit_rpm, window_seconds=60.0)
 
     @staticmethod
@@ -97,7 +98,7 @@ class WaifuPicsProvider(CharacterProvider):
             license_or_tos="https://waifu.pics/docs",
         )
 
-    async def get_random_image(self, category: Optional[str] = None) -> Optional[str]:
+    async def get_random_image(self, category: str | None = None) -> str | None:
         cat = self._validate_category(category or self.default_category)
         if not self._limiter.allow():
             raise RuntimeError("Quota Waifu.pics local atteint.")
@@ -106,19 +107,21 @@ class WaifuPicsProvider(CharacterProvider):
         img_url = data.get("url")
         return str(img_url) if img_url else None
 
-    async def search(self, query: str) -> List[ProviderCharacterDTO]:
+    async def search(self, query: str) -> list[ProviderCharacterDTO]:
         needle = query.strip().lower()
         cat = needle if needle in ALLOWED_SFW_CATEGORIES else self.default_category
         return await self._fetch_many(cat)
 
-    async def get_character(self, external_id: str) -> Optional[ProviderCharacterDTO]:
+    async def get_character(self, external_id: str) -> ProviderCharacterDTO | None:
         # waifu.pics ne propose pas d'endpoint de recherche par ID stable.
         return None
 
-    async def get_characters(self, page: int = 1) -> List[ProviderCharacterDTO]:
+    async def get_characters(self, page: int = 1) -> list[ProviderCharacterDTO]:
         return await self._fetch_many(self.default_category, cache_suffix=f"p{max(1, page)}")
 
-    async def _fetch_many(self, category: str, cache_suffix: str = "default") -> List[ProviderCharacterDTO]:
+    async def _fetch_many(
+        self, category: str, cache_suffix: str = "default"
+    ) -> list[ProviderCharacterDTO]:
         cat = self._validate_category(category)
         cache_key = f"many:{cat}:{cache_suffix}"
         cached = self._cache.get(cache_key)
@@ -129,7 +132,11 @@ class WaifuPicsProvider(CharacterProvider):
         url = f"{WAIFU_PICS_BASE_URL}/many/sfw/{cat}"
         data = await asyncio.to_thread(self._post_json, url, {"exclude": []})
         files = data.get("files") or []
-        results = [self._to_dto(cat, str(u)) for u in files if isinstance(u, str) and u.startswith("https://")]
+        results = [
+            self._to_dto(cat, str(u))
+            for u in files
+            if isinstance(u, str) and u.startswith("https://")
+        ]
         self._cache.set(cache_key, results)
         return results
 

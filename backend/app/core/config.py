@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import List
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -29,7 +28,7 @@ class Settings(BaseSettings):
     embedding_backend: str = "tf_idf"
     embedding_model_version: str = "tfidf-v1.0.0"
 
-    def origins_list(self) -> List[str]:
+    def origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_allowed_origins.split(",") if o.strip()]
 
     def is_database_configured(self) -> bool:

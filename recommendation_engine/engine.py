@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence
 
 from recommendation_engine.confidence import compute_confidence
 from recommendation_engine.deduplication import filter_candidates
 from recommendation_engine.diversification import mmr_select
 from recommendation_engine.dynamic_threshold import compute_dynamic_threshold
-from recommendation_engine.embeddings import TfidfEmbeddingModel, build_character_document, sparse_cosine
+from recommendation_engine.embeddings import (
+    TfidfEmbeddingModel,
+    build_character_document,
+    sparse_cosine,
+)
 from recommendation_engine.explanations import build_reasons
 from recommendation_engine.exploration import classify_candidate, compute_category_quotas
 from recommendation_engine.feature_extraction import ExtractedFeatures, extract_features
@@ -60,7 +64,7 @@ class RecommendationEngine:
                 embedding_version=self.embedding_model.version,
             )
 
-        feature_map: Dict[str, ExtractedFeatures] = {
+        feature_map: dict[str, ExtractedFeatures] = {
             c.character_id: extract_features(c) for c in catalog
         }
         profile = build_user_profile(state, feature_map)
@@ -80,24 +84,24 @@ class RecommendationEngine:
             if c.character_id in positive_ids and c.primary_archetype()
         }
         known_universes = {
-            c.universe.lower()
-            for c in catalog
-            if c.character_id in positive_ids and c.universe
+            c.universe.lower() for c in catalog if c.character_id in positive_ids and c.universe
         }
 
         candidates = filter_candidates(catalog, state)
-        scored: List[_ScoredCandidate] = []
+        scored: list[_ScoredCandidate] = []
 
         for cand in candidates:
             feat = feature_map[cand.character_id]
             # Similarité structurelle (C) et correspondance profil/clusters (P)
-            best_cluster_idx: Optional[int] = None
+            best_cluster_idx: int | None = None
             if profile.clusters:
                 best_sim = -1.0
-                best_group_scores: Dict[str, float] = {}
+                best_group_scores: dict[str, float] = {}
                 best_coverage = 0.0
                 for cluster in profile.clusters:
-                    res = compare_vector_dicts(cluster.group_vectors, feat.group_vectors, profile.group_weights)
+                    res = compare_vector_dicts(
+                        cluster.group_vectors, feat.group_vectors, profile.group_weights
+                    )
                     if res.score > best_sim:
                         best_sim = res.score
                         best_cluster_idx = cluster.cluster_index
@@ -107,7 +111,9 @@ class RecommendationEngine:
                 group_scores = best_group_scores
                 coverage = best_coverage
             elif profile.positive_vectors:
-                res = compare_vector_dicts(profile.positive_vectors, feat.group_vectors, profile.group_weights)
+                res = compare_vector_dicts(
+                    profile.positive_vectors, feat.group_vectors, profile.group_weights
+                )
                 content_sim = res.score
                 group_scores = res.group_scores
                 coverage = res.coverage
@@ -120,12 +126,17 @@ class RecommendationEngine:
             # Pénalité douce liée aux traits explicitement rejetés
             neg_penalty = 0.0
             if profile.negative_vectors:
-                neg_res = compare_vector_dicts(profile.negative_vectors, feat.group_vectors, profile.group_weights)
+                neg_res = compare_vector_dicts(
+                    profile.negative_vectors, feat.group_vectors, profile.group_weights
+                )
                 neg_penalty = neg_res.score * 0.45
 
             # Similarité sémantique (E)
             if positive_ids:
-                emb_sim = max(sparse_cosine(embeddings[cand.character_id], embeddings[pid]) for pid in positive_ids)
+                emb_sim = max(
+                    sparse_cosine(embeddings[cand.character_id], embeddings[pid])
+                    for pid in positive_ids
+                )
             else:
                 emb_sim = 0.5
 
@@ -172,14 +183,14 @@ class RecommendationEngine:
         eligible = [s for s in scored if s.item.compatibility >= threshold]
 
         quotas = compute_category_quotas(limit)
-        buckets: Dict[RecommendationCategory, List[_ScoredCandidate]] = {
+        buckets: dict[RecommendationCategory, list[_ScoredCandidate]] = {
             cat: [] for cat in RecommendationCategory
         }
         for s in eligible:
             buckets[s.item.category].append(s)
 
-        selected: List[_ScoredCandidate] = []
-        used_ids = set()
+        selected: list[_ScoredCandidate] = []
+        used_ids: set[str] = set()
 
         def _div_sim(a: _ScoredCandidate, b: _ScoredCandidate) -> float:
             return compare_features(a.features, b.features, profile.group_weights).score

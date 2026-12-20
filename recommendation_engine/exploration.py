@@ -2,21 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
-
 from recommendation_engine.types import DEFAULT_EXPLORATION_RATIOS, RecommendationCategory
 
 
 def compute_category_quotas(
     limit: int,
-    ratios: Optional[Dict[RecommendationCategory, float]] = None,
-) -> Dict[RecommendationCategory, int]:
+    ratios: dict[RecommendationCategory, float] | None = None,
+) -> dict[RecommendationCategory, int]:
     if limit <= 0:
         return {cat: 0 for cat in RecommendationCategory}
     active = ratios or DEFAULT_EXPLORATION_RATIOS
     total_ratio = sum(active.values()) or 1.0
-    quotas: Dict[RecommendationCategory, int] = {}
-    remainders: List[tuple[float, RecommendationCategory]] = []
+    quotas: dict[RecommendationCategory, int] = {}
+    remainders: list[tuple[float, RecommendationCategory]] = []
 
     used = 0
     for cat in (

@@ -5,7 +5,8 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from typing import Dict, List, Protocol, Sequence
+from collections.abc import Sequence
+from typing import Protocol
 
 from recommendation_engine.types import CharacterRecord, TraitStatus
 
@@ -15,12 +16,11 @@ _TOKEN_RE = re.compile(r"[a-zA-Z0-9àâäéèêëïîôöùûüç_]{2,}")
 class EmbeddingProvider(Protocol):
     version: str
 
-    def embed(self, text: str) -> Dict[str, float]:
-        ...
+    def embed(self, text: str) -> dict[str, float]: ...
 
 
 def build_character_document(character: CharacterRecord) -> str:
-    parts: List[str] = []
+    parts: list[str] = []
     if character.description:
         parts.append(character.description)
     if character.universe:
@@ -36,10 +36,10 @@ class TfidfEmbeddingModel:
 
     def __init__(self, version: str = "tfidf-v1.0.0") -> None:
         self.version = version
-        self._idf: Dict[str, float] = {}
+        self._idf: dict[str, float] = {}
 
     @staticmethod
-    def _tokenize(text: str) -> List[str]:
+    def _tokenize(text: str) -> list[str]:
         return _TOKEN_RE.findall(text.lower())
 
     def fit(self, documents: Sequence[str]) -> None:
@@ -52,27 +52,23 @@ class TfidfEmbeddingModel:
             for token in set(self._tokenize(doc)):
                 df[token] += 1
         self._idf = {
-            token: math.log((1.0 + doc_count) / (1.0 + freq)) + 1.0
-            for token, freq in df.items()
+            token: math.log((1.0 + doc_count) / (1.0 + freq)) + 1.0 for token, freq in df.items()
         }
 
-    def embed(self, text: str) -> Dict[str, float]:
+    def embed(self, text: str) -> dict[str, float]:
         tokens = self._tokenize(text)
         if not tokens:
             return {}
         tf = Counter(tokens)
         total = float(len(tokens))
-        vec = {
-            token: (count / total) * self._idf.get(token, 1.0)
-            for token, count in tf.items()
-        }
+        vec = {token: (count / total) * self._idf.get(token, 1.0) for token, count in tf.items()}
         norm = math.sqrt(sum(v * v for v in vec.values()))
         if norm == 0.0:
             return {}
         return {k: v / norm for k, v in vec.items()}
 
 
-def sparse_cosine(vec_a: Dict[str, float], vec_b: Dict[str, float]) -> float:
+def sparse_cosine(vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
     if not vec_a or not vec_b:
         return 0.0
     if len(vec_a) > len(vec_b):

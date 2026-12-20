@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import time
 from collections import deque
-from typing import Deque
 
 
 class SlidingWindowRateLimiter:
     def __init__(self, max_requests: int, window_seconds: float = 60.0) -> None:
         self.max_requests = max(1, max_requests)
         self.window_seconds = window_seconds
-        self._timestamps: Deque[float] = deque()
+        self._timestamps: deque[float] = deque()
 
     def allow(self) -> bool:
         now = time.monotonic()
