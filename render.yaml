@@ -1,0 +1,43 @@
+# Blueprint Render (offre gratuite) pour l'API FastAPI Waifu Recommendation Engine.
+# Documentation : https://render.com/docs/blueprint-spec
+# Aucun secret réel ne doit être commité ici : les valeurs marquées `sync: false`
+# se renseignent dans le tableau de bord Render lors de la création du service.
+
+services:
+  - type: web
+    name: waifu-recommendation-engine-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: APP_ENV
+        value: production
+      - key: APP_VERSION
+        value: "0.3.0"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: RATE_LIMIT_REQUESTS_PER_MINUTE
+        value: "120"
+      - key: EMBEDDING_BACKEND
+        value: tf_idf
+      - key: EMBEDDING_MODEL_VERSION
+        value: tfidf-v1.0.0
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DISCORD_BOT_SERVICE_TOKEN
+        sync: false
