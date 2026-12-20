@@ -23,6 +23,6 @@ jobs:
       - name: Analyse statique de sécurité (Bandit)
         run: bandit -r recommendation_engine providers backend/app -ll
       - name: Recherche de secrets accidentels
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
