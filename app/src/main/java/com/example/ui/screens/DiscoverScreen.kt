@@ -45,9 +45,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.data.RecommendationItemDto
 import com.example.ui.EngineUiState
 import com.example.ui.components.ConnectionBanner
@@ -71,6 +74,8 @@ fun DiscoverScreen(
   onFavorite: (RecommendationItemDto) -> Unit,
   onFeedback: (String, String) -> Unit,
   onRate: (String, Int) -> Unit,
+  onSfwCategoryChange: (String) -> Unit,
+  onLoadRandomIllustration: () -> Unit,
 ) {
   val filtered =
     remember(state.recommendations, state.selectedCategoryFilter) {
@@ -159,6 +164,64 @@ fun DiscoverScreen(
           onFeedback = { fb -> onFeedback(item.characterId, fb) },
           onRate = { score -> onRate(item.characterId, score) },
         )
+      }
+    }
+
+    item {
+      Card(
+        modifier = Modifier.fillMaxWidth().testTag("waifu_pics_spotlight_card"),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+      ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "Illustration SFW (Waifu.pics)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+              )
+              Text(
+                text = "Image aléatoire sans métadonnée de traits",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            TextButton(
+              onClick = onLoadRandomIllustration,
+              modifier = Modifier.testTag("refresh_waifu_pic_button"),
+            ) {
+              Text(if (state.isLoadingIllustration) "Chargement…" else "Nouvelle")
+            }
+          }
+
+          Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            listOf("waifu", "neko", "smile", "wave", "happy", "megumin").forEach { cat ->
+              FilterChip(
+                selected = state.selectedSfwCategory == cat,
+                onClick = { onSfwCategoryChange(cat) },
+                label = { Text(cat) },
+                modifier = Modifier.testTag("discover_sfw_$cat"),
+              )
+            }
+          }
+
+          if (!state.randomIllustrationUrl.isNullOrBlank()) {
+            AsyncImage(
+              model = state.randomIllustrationUrl,
+              contentDescription = "Illustration SFW Waifu.pics (${state.selectedSfwCategory})",
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)),
+            )
+          }
+        }
       }
     }
 

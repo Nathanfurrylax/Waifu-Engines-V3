@@ -1,7 +1,11 @@
 package com.example
 
+import com.example.data.CharacterSummaryDto
 import com.example.data.EngineApiClientFactory
 import com.example.data.FavoriteCharacterDoc
+import com.example.data.PublicApiParser
+import com.example.data.PublicApiSource
+import com.example.data.PublicCatalogDataSource
 import com.example.data.RecommendationHistoryDoc
 import com.example.data.UserPreferencesDoc
 import com.example.data.WaifuUserDataSource
@@ -22,6 +26,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -88,6 +93,42 @@ private class FakeUserDataSource : WaifuUserDataSource {
   ): Result<Unit> = Result.success(Unit)
 }
 
+private class FakePublicCatalogClient : PublicCatalogDataSource {
+  override suspend fun searchAniList(query: String): List<CharacterSummaryDto> =
+    listOf(
+      CharacterSummaryDto(
+        id = "anilist_1",
+        slug = "anilist-1",
+        canonicalName = "Frieren",
+        universe = "Sousou no Frieren",
+        source = "AniList",
+      )
+    )
+
+  override suspend fun searchJikan(query: String): List<CharacterSummaryDto> =
+    listOf(
+      CharacterSummaryDto(
+        id = "jikan_1",
+        slug = "jikan-1",
+        canonicalName = "Violet Evergarden",
+        source = "Jikan / MAL",
+      )
+    )
+
+  override suspend fun fetchWaifuPicsGallery(category: String): List<CharacterSummaryDto> =
+    listOf(
+      CharacterSummaryDto(
+        id = "wp_${category}_abc123",
+        slug = "wp-$category-abc123",
+        canonicalName = "Illustration SFW ($category)",
+        source = "Waifu.pics",
+      )
+    )
+
+  override suspend fun fetchRandomWaifuPic(category: String): String =
+    "https://i.waifu.pics/$category.jpg"
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class EngineClientUnitTest {
   private val testDispatcher = StandardTestDispatcher()
@@ -134,7 +175,12 @@ class EngineClientUnitTest {
   @Test
   fun viewModel_updatesThemeDensityAnimationsWeightsAndPersists() = runTest {
     val fakeRepo = FakeUserDataSource()
-    val vm = EngineViewModel(repository = fakeRepo, currentUserId = "u1")
+    val vm =
+      EngineViewModel(
+        repository = fakeRepo,
+        currentUserId = "u1",
+        publicCatalogClient = FakePublicCatalogClient(),
+      )
     vm.setThemeMode(AppThemeMode.CYBERPUNK)
     vm.setDensity(AppDensity.COMPACT)
     vm.setAnimationsEnabled(false)
@@ -147,5 +193,43 @@ class EngineClientUnitTest {
     assertFalse(state.animationsEnabled)
     assertEquals(0.5, state.weights.personality, 0.0001)
     assertEquals(3, fakeRepo.savedPrefsCount)
+  }
+
+  @Test
+  fun viewModel_switchesBetweenThreePublicApisAndLoadsSfwImage() = runTest {
+    val vm =
+      EngineViewModel(
+        repository = FakeUserDataSource(),
+        currentUserId = "u1",
+        publicCatalogClient = FakePublicCatalogClient(),
+      )
+    vm.setCatalogSource(PublicApiSource.ANILIST)
+    advanceUntilIdle()
+    assertEquals("AniList", vm.uiState.value.catalog.first().source)
+
+    vm.setCatalogSource(PublicApiSource.JIKAN)
+    advanceUntilIdle()
+    assertEquals("Jikan / MAL", vm.uiState.value.catalog.first().source)
+
+    vm.setCatalogSource(PublicApiSource.WAIFU_PICS)
+    advanceUntilIdle()
+    assertEquals("Waifu.pics", vm.uiState.value.catalog.first().source)
+
+    vm.loadRandomSfwImage("neko")
+    advanceUntilIdle()
+    assertEquals("https://i.waifu.pics/neko.jpg", vm.uiState.value.randomIllustrationUrl)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun publicApiParser_rejectsNonSfwCategory() {
+    PublicApiParser.validateSfwCategory("nsfw")
+  }
+
+  @Test
+  fun publicApiParser_cleansAniListHtmlAndSpoilers() {
+    val cleaned = PublicApiParser.cleanAniListDescription("~!secret!~ An <b>elven</b> mage.")
+    assertFalse(cleaned.contains("secret"))
+    assertFalse(cleaned.contains("<b>"))
+    assertTrue(cleaned.contains("elven"))
   }
 }

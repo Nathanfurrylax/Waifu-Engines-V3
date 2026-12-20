@@ -55,6 +55,8 @@ data class CharacterSummaryDto(
   val description: String = "",
   val archetype: String? = null,
   val traits: List<TraitItemDto> = emptyList(),
+  @Json(name = "image_url") val imageUrl: String? = null,
+  val source: String? = null,
 )
 
 @JsonClass(generateAdapter = true)

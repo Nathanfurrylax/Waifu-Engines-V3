@@ -219,11 +219,15 @@ private fun WaifuEngineApp(
                   },
                   onFeedback = vm::sendFeedback,
                   onRate = vm::rateCharacter,
+                  onSfwCategoryChange = vm::setSfwCategory,
+                  onLoadRandomIllustration = { vm.loadRandomSfwImage() },
                 )
               AppDestination.CATALOG ->
                 CatalogScreen(
                   state = state,
                   onQueryChange = vm::setCatalogQuery,
+                  onSourceChange = vm::setCatalogSource,
+                  onSfwCategoryChange = vm::setSfwCategory,
                   onSearch = vm::searchCatalog,
                   onAddFavorite = { ch ->
                     vm.addFavorite(

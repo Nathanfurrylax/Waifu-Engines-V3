@@ -6,6 +6,9 @@ import com.example.data.CharacterSummaryDto
 import com.example.data.EngineApiClientFactory
 import com.example.data.FeedbackRequestDto
 import com.example.data.HealthResponseDto
+import com.example.data.LivePublicCatalogClient
+import com.example.data.PublicApiSource
+import com.example.data.PublicCatalogDataSource
 import com.example.data.RatingRequestDto
 import com.example.data.RecommendationItemDto
 import com.example.data.SessionHistoryDto
@@ -38,6 +41,10 @@ data class EngineUiState(
   val jwtToken: String = "",
   val connectionStatus: ConnectionStatus = ConnectionStatus.Disconnected,
   val selectedCategoryFilter: String = "all",
+  val selectedCatalogSource: PublicApiSource = PublicApiSource.ANILIST,
+  val selectedSfwCategory: String = "waifu",
+  val randomIllustrationUrl: String? = null,
+  val isLoadingIllustration: Boolean = false,
   val catalogQuery: String = "",
   val recommendations: List<RecommendationItemDto> = emptyList(),
   val catalog: List<CharacterSummaryDto> = emptyList(),
@@ -57,6 +64,7 @@ data class EngineUiState(
 class EngineViewModel(
   private val repository: WaifuUserDataSource,
   private val currentUserId: String,
+  private val publicCatalogClient: PublicCatalogDataSource = LivePublicCatalogClient(),
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(EngineUiState())
   val uiState: StateFlow<EngineUiState> = _uiState.asStateFlow()
@@ -191,6 +199,45 @@ class EngineViewModel(
     _uiState.update { it.copy(catalogQuery = query) }
   }
 
+  fun setCatalogSource(source: PublicApiSource) {
+    _uiState.update { it.copy(selectedCatalogSource = source, catalog = emptyList()) }
+    searchCatalog()
+  }
+
+  fun setSfwCategory(category: String) {
+    _uiState.update { it.copy(selectedSfwCategory = category) }
+    if (_uiState.value.selectedCatalogSource == PublicApiSource.WAIFU_PICS) {
+      searchCatalog()
+    }
+    loadRandomSfwImage(category)
+  }
+
+  fun loadRandomSfwImage(category: String = _uiState.value.selectedSfwCategory) {
+    viewModelScope.launch {
+      _uiState.update { it.copy(isLoadingIllustration = true) }
+      runCatching { publicCatalogClient.fetchRandomWaifuPic(category) }
+        .onSuccess { url ->
+          _uiState.update {
+            it.copy(
+              randomIllustrationUrl = url,
+              isLoadingIllustration = false,
+              statusMessage =
+                if (url == null) "Aucune image SFW reçue depuis waifu.pics." else it.statusMessage,
+            )
+          }
+        }
+        .onFailure { err ->
+          _uiState.update {
+            it.copy(
+              isLoadingIllustration = false,
+              statusMessage =
+                "Waifu.pics indisponible : ${err.localizedMessage ?: "erreur réseau"}",
+            )
+          }
+        }
+    }
+  }
+
   fun setThemeMode(mode: AppThemeMode) {
     _uiState.update { it.copy(themeMode = mode) }
     persistPreferencesToCloud()
@@ -289,15 +336,24 @@ class EngineViewModel(
     viewModelScope.launch {
       _uiState.update { it.copy(isLoadingData = true, statusMessage = null) }
       runCatching {
-          EngineApiClientFactory.create(state.serverUrl, state.jwtToken)
-            .listCharacters(state.catalogQuery)
+          when (state.selectedCatalogSource) {
+            PublicApiSource.ANILIST -> publicCatalogClient.searchAniList(state.catalogQuery)
+            PublicApiSource.JIKAN -> publicCatalogClient.searchJikan(state.catalogQuery)
+            PublicApiSource.WAIFU_PICS ->
+              publicCatalogClient.fetchWaifuPicsGallery(state.selectedSfwCategory)
+            PublicApiSource.BACKEND ->
+              EngineApiClientFactory.create(state.serverUrl, state.jwtToken)
+                .listCharacters(state.catalogQuery)
+                .map { ch -> ch.copy(source = ch.source ?: "FastAPI") }
+          }
         }
         .onSuccess { list -> _uiState.update { it.copy(catalog = list, isLoadingData = false) } }
         .onFailure { err ->
           _uiState.update {
             it.copy(
               isLoadingData = false,
-              statusMessage = "Catalogue inaccessible : ${err.localizedMessage ?: "erreur réseau"}",
+              statusMessage =
+                "${state.selectedCatalogSource.label} inaccessible : ${err.localizedMessage ?: "erreur réseau"}",
             )
           }
         }
