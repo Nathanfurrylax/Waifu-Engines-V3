@@ -26,11 +26,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.CharacterSummaryDto
 import com.example.ui.EngineUiState
 import com.example.ui.components.EmptyStateCard
 
@@ -41,6 +49,58 @@ fun CatalogScreen(
   onSearch: () -> Unit,
   onAddFavorite: (String) -> Unit,
 ) {
+  var selectedCharacter by remember { mutableStateOf<CharacterSummaryDto?>(null) }
+
+  selectedCharacter?.let { charItem ->
+    AlertDialog(
+      onDismissRequest = { selectedCharacter = null },
+      title = { Text(charItem.canonicalName) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(
+            text = listOfNotNull(charItem.universe, charItem.archetype).joinToString(" • ").ifBlank { "Univers non renseigné" },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          if (charItem.description.isNotBlank()) {
+            Text(text = charItem.description, style = MaterialTheme.typography.bodyMedium)
+          }
+          Spacer(Modifier.height(4.dp))
+          Text("Caractéristiques & statuts", style = MaterialTheme.typography.labelLarge)
+          if (charItem.traits.isEmpty()) {
+            Text(
+              text = "Aucun trait renseigné (donnée inconnue non pénalisée).",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          } else {
+            charItem.traits.forEach { trait ->
+              val statusLabel =
+                when (trait.status) {
+                  "confirmed" -> "Confirmé"
+                  "estimated" -> "Estimé"
+                  "unknown" -> "Inconnu"
+                  "absent" -> "Absent"
+                  "contradictory" -> "Contradictoire"
+                  else -> trait.status
+                }
+              Text(
+                text = "• ${trait.category} : ${trait.value} ($statusLabel, conf. ${(trait.confidence * 100).toInt()}%)",
+                style = MaterialTheme.typography.bodySmall,
+              )
+            }
+          }
+        }
+      },
+      confirmButton = {
+        Button(onClick = { onAddFavorite(charItem.id) }) { Text("Favori") }
+      },
+      dismissButton = {
+        TextButton(onClick = { selectedCharacter = null }) { Text("Fermer") }
+      },
+    )
+  }
+
   LazyColumn(
     modifier = Modifier.fillMaxSize().padding(horizontal = state.density.cardPadding),
     verticalArrangement = Arrangement.spacedBy(state.density.itemSpacing),
@@ -97,7 +157,10 @@ fun CatalogScreen(
     } else {
       items(state.catalog, key = { it.id }) { charItem ->
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier =
+            Modifier.fillMaxWidth()
+              .clickable { selectedCharacter = charItem }
+              .testTag("catalog_card_${charItem.id}"),
           shape = RoundedCornerShape(18.dp),
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {

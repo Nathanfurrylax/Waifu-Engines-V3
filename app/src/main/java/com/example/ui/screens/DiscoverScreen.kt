@@ -23,6 +23,10 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material.icons.rounded.ThumbUpOffAlt
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -168,6 +173,45 @@ private fun RecommendationCard(
   onRate: (Int) -> Unit,
 ) {
   var showReasons by remember { mutableStateOf(false) }
+  var showRatingDialog by remember { mutableStateOf(false) }
+  var pendingRating by remember { mutableFloatStateOf(8f) }
+
+  if (showRatingDialog) {
+    AlertDialog(
+      onDismissRequest = { showRatingDialog = false },
+      title = { Text("Noter ${item.name.ifBlank { item.slug }}") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(
+            text = "Note sélectionnée : ${pendingRating.toInt()} / 10",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+          )
+          Slider(
+            value = pendingRating,
+            onValueChange = { pendingRating = it },
+            valueRange = 1f..10f,
+            steps = 8,
+            modifier = Modifier.testTag("rating_slider_${item.characterId}"),
+          )
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            onRate(pendingRating.toInt())
+            showRatingDialog = false
+          },
+          modifier = Modifier.testTag("confirm_rating_${item.characterId}"),
+        ) {
+          Text("Enregistrer")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showRatingDialog = false }) { Text("Annuler") }
+      },
+    )
+  }
 
   Card(
     modifier = Modifier.fillMaxWidth().testTag("rec_card_${item.characterId}"),
@@ -217,12 +261,19 @@ private fun RecommendationCard(
         ReasonsBlock(item)
       }
 
-      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
         IconButton(onClick = onFavorite, modifier = Modifier.testTag("fav_${item.characterId}")) {
           Icon(Icons.Rounded.FavoriteBorder, contentDescription = "Ajouter aux favoris", modifier = Modifier.size(22.dp))
         }
         IconButton(onClick = { onFeedback("like") }, modifier = Modifier.testTag("like_${item.characterId}")) {
           Icon(Icons.Rounded.ThumbUpOffAlt, contentDescription = "J'aime", modifier = Modifier.size(22.dp))
+        }
+        IconButton(onClick = { onFeedback("neutral") }, modifier = Modifier.testTag("neutral_${item.characterId}")) {
+          Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = "Neutre", modifier = Modifier.size(22.dp))
         }
         IconButton(onClick = { onFeedback("dislike") }, modifier = Modifier.testTag("dislike_${item.characterId}")) {
           Icon(Icons.Rounded.ThumbDownOffAlt, contentDescription = "Je n'aime pas", modifier = Modifier.size(22.dp))
@@ -230,8 +281,11 @@ private fun RecommendationCard(
         IconButton(onClick = { onFeedback("not_interested") }, modifier = Modifier.testTag("skip_${item.characterId}")) {
           Icon(Icons.Rounded.Block, contentDescription = "Pas intéressé", modifier = Modifier.size(22.dp))
         }
-        IconButton(onClick = { onRate(8) }, modifier = Modifier.testTag("rate_${item.characterId}")) {
-          Icon(Icons.Rounded.StarOutline, contentDescription = "Noter 8/10", modifier = Modifier.size(22.dp))
+        IconButton(
+          onClick = { showRatingDialog = true },
+          modifier = Modifier.testTag("rate_${item.characterId}"),
+        ) {
+          Icon(Icons.Rounded.StarOutline, contentDescription = "Noter sur 10", modifier = Modifier.size(22.dp))
         }
         TextButton(onClick = { showReasons = !showReasons }) {
           Text(if (showReasons) "Masquer" else "Détails")
